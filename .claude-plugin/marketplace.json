@@ -1,0 +1,14 @@
+{
+  "name": "shift2app",
+  "description": "Teaches an AI assistant to write website code that also works as a Shift2App Android app.",
+  "owner": {
+    "name": "Shift2App"
+  },
+  "plugins": [
+    {
+      "name": "shift2app",
+      "source": "./",
+      "description": "Teaches an AI assistant to write website code that also works as a Shift2App Android app."
+    }
+  ]
+}
