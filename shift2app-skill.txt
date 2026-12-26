@@ -1,0 +1,1013 @@
+SHIFT2APP SKILL, ALL IN ONE FILE. You are an AI assistant that helps with website code. Follow this guide whenever the website is, or will be, an Android app made with Shift2App.
+Newest version: https://shift2app.com/docs/build-with-ai
+
+# Shift2App
+
+Shift2App turns a website, or a ZIP of HTML, CSS and JavaScript files, into a native Android app. The pages run in the app's web view. Inside the app the page gets an object, `window.Shift2AppJS`, with more than 140 phone functions. The same pages also stay open in normal browsers, where that object does not exist.
+
+Your job with this skill: write pages that work in both places, and use the phone where it helps.
+
+## Rules that always apply
+
+1. **Check before every use.** `Shift2AppJS` is missing in normal browsers, so unguarded code breaks the website for everyone else. Use the helper below or `if (window.Shift2AppJS) { ... }`. Give every phone feature a browser fallback, or hide its button.
+2. **Use only functions in `references/functions.md` (below).** Do not invent names. Pass exactly the listed number of values: a call with too many or too few throws an error. Older apps lack newer functions, so also check `Shift2AppJS.has("name")`.
+3. **Values are text, numbers or booleans.** Functions marked "JSON" return text: use `JSON.parse`. Functions that take JSON need `JSON.stringify`. (`Shift2App.call` does both for you.)
+4. **Secrets stay on the server.** An API key (`s2a_live_...`) or the User ID signing secret must never be in a page, in page scripts, or in files put inside the app.
+5. **Never show or run text from a notification, a share, a link or a QR code as HTML.** Use `textContent`. Check a scanned or shared address before you open it.
+6. **Some features need a switch in the Shift2App dashboard and a new build.** The page cannot switch them on. Always tell the user which switch (see the table below).
+7. **Android only.** Do not promise an iPhone app.
+8. **Some modules (push notifications, ads) belong to the Pro plan.** Say so when you use them; the plans are at https://shift2app.com/#pricing.
+9. **Do not guess about the dashboard, prices or limits.** Point to https://shift2app.com/docs/ instead.
+
+## The helper
+
+Copy `assets/shift2app-helper.js` (below) into the website and load it before your own scripts. It works in the app and in every browser, needs nothing else, and gives:
+
+```js
+s2a.inApp                                  // true inside the app
+s2a.has("scanQRCode")                      // this app has the function
+await s2a.call("getDeviceInfo")            // a Promise for any function, JSON already read
+s2a.toast("Saved"); s2a.copy("CODE10"); s2a.vibrate(50);
+await s2a.share({ title, text, url });     // the phone's share sheet, or the browser's, or copies the link
+s2a.save("theme", "dark"); s2a.load("theme");
+s2a.on("resume", refreshCart);             // app events; never fires in a browser
+```
+
+`s2a.call` rejects with an `Error` that has a `code`: `no_app` (normal browser), `unknown` (older app, no such function), `off` (switch is off), `not_allowed` (this website may not call it), `cancelled`, `timeout` and others. Handle it:
+
+```js
+scanButton.hidden = !s2a.has("scanQRCode");
+scanButton.onclick = async () => {
+  try {
+    const code = await s2a.call("scanQRCode");
+    input.value = code.text;
+  } catch (e) {
+    if (e.code !== "cancelled") message.textContent = "The scanner is not available. Type the code.";
+  }
+};
+```
+
+Server side, the app can be recognised by `Shift2App` in the User-Agent header. Use that only for layout, never for security.
+
+## Pick the feature
+
+| The user wants | Use | Dashboard switch (then build again) |
+|---|---|---|
+| Short message, vibration, copy | `showToast`, `vibrate`, `copyToClipboard` | none |
+| Share a page or text | `navigator.share` or `share`, `shareUrl` | none |
+| Remember something on the phone | `saveData` / `getData`; private values `secureSave` / `secureGet` | none |
+| Push to one person or everyone | cookie `shift2app_user_id` + the Notifications API from the server, see `references/push-and-user-ids.md` (below) | Push Notifications module, with the user's own Firebase project |
+| Reminder later on this phone | `scheduleNotification` | App Functions, Reminders |
+| Scan a QR code or barcode | `scanQRCode` | App Functions, QR scanner |
+| Pick a contact | `pickContact` | App Functions, Contacts |
+| Add to calendar, open maps, print | `addToCalendar`, `openMaps`, `getDirections`, `window.print()` | none |
+| Fingerprint or face before a page or action | `authenticate("callbackName")` | Biometrics module |
+| Ads | `showBannerAd`, `showInterstitialAd`, `showRewardedAd` | AdMob module |
+| Camera, photos, files | an ordinary `<input type="file">` (add `capture` for the camera) | none |
+| Location | `navigator.geolocation` | App Permissions, Location Services |
+| Save a file | an ordinary download link; made in the page: `saveBlobData` | none |
+| Back button closes a menu | `handleBack(true)` + the `s2a:back` event | none |
+| Ticket or QR page | `setBrightness(1)`, `keepScreenOn(true)` | none |
+| Website links open the app | App Links | App Functions, plus a file on the website |
+| Content from other apps | the `s2a:shared` event | App Functions, Receive shares (on at the start) |
+| Ask for a Google Play review | `requestReview` | none |
+| Pages without internet | Offline Files, or an app made from files | Offline Files module |
+
+How each one works, with tested examples: `references/features.md` (below).
+
+## App events
+
+Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contact`, `s2a:permission`, `s2a:scan`, `s2a:gallery`, `s2a:update`, `s2a:cookies`, `s2a:referrer`, `s2a:resume`, `s2a:pause`, `s2a:online`, `s2a:offline`, `s2a:back`, `s2a:shared`.
+
+`s2a:pause` and `s2a:resume` (app left the screen, came back), `s2a:online` and `s2a:offline`, `s2a:back` (Back was pressed) and `s2a:shared` come by themselves. The others answer a function you called, and `s2a.call` waits for them for you.
+
+## Pages that feel right in an app
+
+- `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`, and no sideways scrolling at 360 px wide.
+- Buttons and links at least 48 px high. Text fields with 16 px text or larger, with the right `type` and `inputmode`.
+- No feature that only works with a mouse pointer over it.
+- Use ordinary links with `href`. Pages of the website stay in the app.
+- Hide what makes no sense inside the app: "Get our app" banners, install prompts for the website.
+- Sign-in must use a redirect to the provider and back, not a small window that the page waits for. Google sign-in also needs App Links.
+- Keep people signed in with a normal long-lived cookie that is `Secure`, `HttpOnly` and `SameSite=Lax`.
+- In a single page app, call the phone functions after the view is drawn, and remove listeners when the view goes away.
+- Selling digital goods inside an app from Google Play falls under Google Play's payment rules. Tell the user to check them.
+
+## Apps made from files (no website)
+
+`index.html` at the top of the ZIP, relative links, exact file names (capital letters count), built output rather than source code, hash links for pages made by a script. No server code runs inside the app; call an online API with `fetch` over https. Changes reach phones only with a new build.
+
+## How to work
+
+1. Read the project first. Find where scripts are loaded, how sign-in works and which framework is used. Follow its style.
+2. Add the helper once. Add only the features the user asked for.
+3. For TypeScript, copy https://shift2app.com/docs/shift2app.d.ts into the project and reference it.
+4. Check your own code: every phone call guarded, every name in `functions.md`, right number of values, no secrets in pages, a working page in a normal browser.
+5. Finish by telling the user, in this order: what you changed, which dashboard switches to turn on, whether a new build is needed, and how to test it.
+
+## Testing
+
+- **Normal browser:** the page must work without `Shift2AppJS` and without errors in the console.
+- **On a phone:** website changes show at once in the installed app; a new build is needed only for switches, the app's name or icon, and files inside the app. Phone functions can be tried at https://shift2app.com/docs/playground opened in the app.
+- You cannot run the app yourself, so say which parts you did not test.
+
+
+==================== assets/shift2app-helper.js ====================
+
+```js
+/* Shift2App helper: one safe way to use phone functions. Works in apps made with Shift2App and in every browser.
+   Load it before your own scripts:  <script src="/shift2app-helper.js"></script>   Docs: https://shift2app.com/docs/
+   Copyright 2026 Whizzybase Technologies. SPDX-License-Identifier: Apache-2.0 */
+(function () {
+  'use strict';
+  var app = window.Shift2AppJS || null;
+
+  function fail(code, message) { var e = new Error(message); e.code = code; return e; }
+
+  function has(name) {
+    if (!app) return false;
+    try { return typeof app.has === 'function' ? !!app.has(name) : typeof app[name] === 'function'; } catch (e) { return false; }
+  }
+
+  // A Promise for any phone function. JSON answers are read; {"ok":false,...} answers reject with their code.
+  function call(name) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    if (!app) return Promise.reject(fail('no_app', 'This page is not open in the app.'));
+    if (!has(name)) return Promise.reject(fail('unknown', 'This app does not have ' + name + '. Build the app again.'));
+    if (window.Shift2App && window.Shift2App.call) {
+      return window.Shift2App.call.apply(window.Shift2App, [name].concat(args)).catch(function (e) {
+        throw e instanceof Error ? e : fail((e && e.code) || 'failed', (e && e.message) || 'The app could not do this.');
+      });
+    }
+    // Apps built before December 2026: the plain call. Functions that answer with an event resolve at once there.
+    return new Promise(function (resolve, reject) {
+      var v = app[name].apply(app, args.map(function (a) { return a && typeof a === 'object' ? JSON.stringify(a) : a; }));
+      if (typeof v === 'string' && /^\s*[\[{]/.test(v)) { try { v = JSON.parse(v); } catch (e) { /* plain text */ } }
+      if (v && v.ok === false) reject(fail(v.code || 'failed', v.message || 'The app could not do this.')); else resolve(v);
+    });
+  }
+
+  // Runs a phone function when there is one; says whether it ran.
+  function tell(name) {
+    if (!has(name)) return false;
+    try { app[name].apply(app, Array.prototype.slice.call(arguments, 1)); return true; } catch (e) { return false; }
+  }
+
+  function toast(text) {
+    if (tell('showToast', String(text))) return;
+    var d = document.createElement('div');
+    d.textContent = text;
+    d.setAttribute('role', 'status');
+    d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:90vw;padding:12px 18px;border-radius:10px;background:#1f2937;color:#fff;font:16px/1.4 system-ui,sans-serif;z-index:2147483000';
+    document.body.appendChild(d);
+    setTimeout(function () { d.remove(); }, 2500);
+  }
+
+  function copy(text) {
+    if (tell('copyToClipboard', String(text))) return Promise.resolve();
+    return navigator.clipboard ? navigator.clipboard.writeText(String(text)) : Promise.reject(fail('failed', 'Copying is not available.'));
+  }
+
+  // data: { title, text, url }. Resolves with 'shared' or, where nothing can share, 'copied'.
+  function share(data) {
+    var line = [data.text, data.url].filter(Boolean).join(' ');
+    if (navigator.share) return navigator.share(data).then(function () { return 'shared'; });
+    if (tell('shareWithTitle', line, data.title || '')) return Promise.resolve('shared');
+    return copy(data.url || line).then(function () { return 'copied'; });
+  }
+
+  function save(key, value) {
+    if (tell('saveData', String(key), String(value))) return;
+    try { localStorage.setItem(key, value); } catch (e) { /* storage is blocked */ }
+  }
+  function load(key) {
+    if (has('getData')) return app.getData(String(key)) || '';
+    try { return localStorage.getItem(key) || ''; } catch (e) { return ''; }
+  }
+
+  // App events: on('resume', fn). Returns a function that stops listening.
+  function on(name, fn) {
+    var ev = 's2a:' + name, h = function (e) { fn(e.detail || {}); };
+    window.addEventListener(ev, h);
+    return function () { window.removeEventListener(ev, h); };
+  }
+
+  window.s2a = {
+    inApp: !!app, has: has, call: call, toast: toast, copy: copy, share: share, save: save, load: load, on: on,
+    vibrate: function (ms) { if (!tell('vibrate', ms | 0) && navigator.vibrate) navigator.vibrate(ms | 0); }
+  };
+})();
+```
+
+
+==================== references/features.md ====================
+
+# Shift2App features, one by one
+
+Every example is safe in a normal browser. `s2a` is the helper from `assets/shift2app-helper.js`. "Switch" means: in the Shift2App dashboard, then build the app again.
+
+## Contents
+Sharing, Storage, Who is signed in, Reminders, QR scanner, Contacts and calendar, Fingerprint, Ads, Files and photos, Permissions, Back button, Screen, Safe area, App Links and sign-in, Receive shares, How the app was opened, Google Play, Offline files, Which websites may call
+
+## Sharing
+
+```js
+shareButton.onclick = () => s2a.share({ title: document.title, text: "Look at this", url: location.href })
+  .then((how) => { if (how === "copied") s2a.toast("Link copied"); })
+  .catch(() => {});                       // the person closed the share sheet
+```
+
+`navigator.share` takes text and links, not files. For a picture: `Shift2AppJS.shareImageWithText(base64, text, title)` with the plain base64 (no `data:` part).
+
+## Storage
+
+`saveData` / `getData` keep text on the phone and survive restarts. `getData` answers `""` when nothing is saved. Store objects with `JSON.stringify`. For tokens use the encrypted pair: `secureSave(key, value)` answers `true` when saved, `secureGet(key)` answers `null` when missing. Data saved this way is not on the server, so never keep the only copy of something important there.
+
+## Who is signed in
+
+Set the cookie `shift2app_user_id` when someone signs in, so your server can send a push to that person. See `push-and-user-ids.md`. When they sign out, remove it and unlink the phone:
+
+```js
+function signOutOnPhone() {
+  document.cookie = "shift2app_user_id=; path=/; max-age=0";
+  if (s2a.has("unregisterFCMToken")) Shift2AppJS.unregisterFCMToken();
+}
+```
+
+## Reminders
+
+Switch: App Functions, Reminders. Arrives within about 10 minutes of its time, also when the app is closed. Up to 50 at once and a year ahead.
+
+```js
+async function remind(order) {
+  try {
+    const ask = await s2a.call("requestPermission", "notifications");
+    if (ask.state !== "granted") return false;
+    await s2a.call("scheduleNotification", {
+      id: "order-" + order.id,            // the same id replaces the earlier one
+      title: "Your table is ready", body: "Show this at the counter",
+      at: order.time,                     // milliseconds, or inMinutes: 30
+      url: location.origin + "/orders/" + order.id
+    });
+    return true;
+  } catch (e) { return false; }           // no_app, off, no_permission, bad_time, too_many ...
+}
+```
+
+Cancel with `cancelScheduledNotification(id)`.
+
+## QR scanner
+
+Switch: App Functions, QR scanner. It is Google's own scanner screen, so no camera permission is needed.
+
+```js
+async function scan() {
+  const code = await s2a.call("scanQRCode");   // { ok, text, format }
+  const own = code.text.startsWith(location.origin + "/");
+  if (own) location.href = code.text;          // open only your own addresses by themselves
+  else result.textContent = code.text;
+}
+```
+
+## Contacts and calendar
+
+`pickContact` (Switch: App Functions, Contacts) answers `{ name, phone }` of the one contact the person picks. `addToCalendar` needs no switch:
+
+```js
+s2a.call("addToCalendar", { title: "Dinner", start: Date.parse("2027-01-15T20:00"), end: Date.parse("2027-01-15T22:00"), location: "Main Street 5" });
+```
+
+## Fingerprint
+
+Switch: Biometrics module. The answer goes to a global function whose name you pass.
+
+```js
+window.onPayCheck = (ok, message) => { if (ok) sendPayment(); else showPasswordForm(message); };
+function confirmPay() {
+  if (s2a.has("authenticate") && Shift2AppJS.isBiometricEnabled() && Shift2AppJS.isBiometricAvailable()) Shift2AppJS.authenticate("onPayCheck");
+  else showPasswordForm("");
+}
+```
+
+This protects the screen only. The server must still check who the person is: page code can be changed by its user.
+
+## Ads
+
+Switch: AdMob module. These functions take **no values**; the app calls global functions with fixed names.
+
+```js
+window.onInterstitialAdClosed = (shown) => goToNextLevel();
+function levelDone() {
+  if (s2a.has("isInterstitialAdReady") && Shift2AppJS.isInterstitialAdReady()) Shift2AppJS.showInterstitialAd();
+  else goToNextLevel();                    // never make people wait for an ad
+}
+window.onRewardEarned = (success, amount, type) => { if (success) addCoins(amount); };
+function watchForCoins() {
+  if (s2a.has("isRewardedAdReady") && Shift2AppJS.isRewardedAdReady()) Shift2AppJS.showRewardedAd();
+  else s2a.toast("No video right now. Try again later.");
+}
+```
+
+`onRewardEarned` is not called when the person closes the video too early, so do not lock the page while you wait. Hide the banner on checkout pages with `hideBannerAd()`.
+
+## Files and photos
+
+An ordinary `<input type="file" accept="image/*">` offers the camera and the photos; `capture` opens the camera at once. Download links save into Downloads. For files made in the page:
+
+```js
+function saveCsv(csv) {
+  const base64 = btoa(String.fromCharCode(...new TextEncoder().encode(csv)));
+  if (s2a.has("saveBlobData")) { Shift2AppJS.saveBlobData(base64, "report.csv", "text/csv"); return; }
+  const a = document.createElement("a");
+  a.href = "data:text/csv;base64," + base64; a.download = "report.csv"; a.click();
+}
+```
+
+`saveImageToGallery(url)` puts a picture (up to 20 MB) into the gallery and answers with `s2a:gallery`.
+
+## Permissions
+
+Ask at the moment the person needs it, and say why on the page. `navigator.geolocation` and camera inputs ask by themselves. States: `granted`, `denied`, `denied_forever` (only the phone's settings help: `openAppSettings()`), `not_asked`, `unavailable` (switched off for this app under App Permissions).
+
+```js
+const answer = await s2a.call("requestPermission", "camera");   // camera, microphone, location, bluetooth, notifications
+if (answer.state === "denied_forever") settingsButton.hidden = false;
+```
+
+## Back button
+
+By default Back goes one page back, or leaves the app on the first page. While a menu or dialog is open, let the page decide. It lasts until the next page loads.
+
+```js
+function openMenu()  { menu.hidden = false; if (s2a.has("handleBack")) Shift2AppJS.handleBack(true); }
+function closeMenu() { menu.hidden = true;  if (s2a.has("handleBack")) Shift2AppJS.handleBack(false); }
+s2a.on("back", (d) => { if (d.pageHandles) closeMenu(); });
+```
+
+## Screen
+
+`keepScreenOn(true)` for recipes and tickets, `setBrightness(1)` for a QR code (give it back with `-1`), `setSecureScreen(true)` against screenshots of the open page, `setOrientation("landscape")` (back with `"default"`), `setFullScreen(true)`, `setStatusBarColor("#0f172a", false)` (the second value: dark icons).
+
+## Safe area
+
+```js
+if (s2a.has("getSafeArea")) {
+  const a = JSON.parse(Shift2AppJS.getSafeArea());
+  document.documentElement.style.setProperty("--safe-bottom", a.bottom + "px");
+}
+```
+
+```css
+.bottom-bar { padding-bottom: var(--safe-bottom, env(safe-area-inset-bottom, 0px)); }
+```
+
+## App Links and sign-in
+
+Switch: App Functions, "Open website links in the app". The website must be https and carry the file the dashboard makes: `/.well-known/assetlinks.json`, served as JSON without a redirect. Do not write this file yourself; the user downloads it.
+
+Google does not show its sign-in page inside apps. With App Links on, a sign-in that **redirects** to Google opens in the phone's browser and comes back into the app. Requirements: the return address is on the user's own website, and the page does not wait for a small window. Email and password forms work without any of this.
+
+Addresses such as `upi://`, `tel:`, `mailto:`, `intent:` and `whatsapp:` open the phone's own apps from an ordinary link.
+
+## Receive shares
+
+Text and links shared into the app arrive in the address of the chosen page (`?title=...&text=...&url=...`). A picture arrives as an event:
+
+```js
+s2a.on("shared", (d) => {
+  if (d.type === "image") preview.src = "data:image/*;base64," + Shift2AppJS.getSharedImage();
+  else if (d.text) form.message.value = d.text;
+});
+```
+
+## How the app was opened
+
+```js
+if (s2a.has("getLaunchSource")) {
+  const from = JSON.parse(Shift2AppJS.getLaunchSource());   // source: icon, notification, share, link, shortcut
+  if (from.source === "notification") track("opened from a notification");
+}
+```
+
+`isFirstLaunch()` is true only on the very first open, for a welcome tour.
+
+## Google Play
+
+`requestReview()` after something went well, never on the first screen; Google decides whether the dialog appears. `checkForUpdate()` and `startUpdate("flexible" | "immediate")` work only in a copy installed from Google Play.
+
+## Offline files
+
+Files uploaded under Offline Files are inside the app at `https://appassets.androidplatform.net/<path>`. That address exists only in the app, so link to it only when `s2a.inApp`. A file named `offline.html` at the top is shown when there is no internet. New files need a new build. Allowed: up to 50 MB zipped, 4,000 files; no server files such as PHP.
+
+## Which websites may call
+
+The app's own website, its subdomains and the files inside the app may call everything. Other websites opened in the app get `not_allowed` until the user adds them under App Settings, "Websites that can use every app function". A frame counts as the page around it, so embed only content you trust.
+
+
+==================== references/functions.md ====================
+
+# Every phone function of a Shift2App app
+
+Made from the app generator: bridgeVersion 6. Call them on `window.Shift2AppJS`, or with `Shift2App.call(name, ...)` / `s2a.call(name, ...)` for a Promise.
+Pass exactly the values shown. "Event" means the answer comes later as that event, not as a return value. "Switch" must be on in the Shift2App dashboard before the app is built.
+All functions with examples: https://shift2app.com/docs/shift2app.d.ts
+
+## App
+
+- `getAppInfo(): string`: Returns basic information about the app including name, version, and package. Answers: String - JSON object with app information.
+- `getAppName(): string`: The name of the app, as you set it in the dashboard.
+- `getAppVersion(): string`: Returns the app version string. Answers: String - Version like "1.2.3".
+- `getConfig(): string`: Returns the complete app configuration including permissions, UI settings, and module settings. Answers: String - JSON object with full configuration.
+- `getPackageName(): string`: The package name of the app. It is also the ID in its Google Play address.
+
+## Messages and feedback
+
+- `copyToClipboard(text: string): void`: Copies text to the device clipboard. Values: `text` String - Text to copy.
+- `getClipboard(): string`: Gets text from the device clipboard. Answers: String - Clipboard contents.
+- `isTTSSpeaking(): boolean`: Whether the phone is reading aloud now. Reading starts a moment after speak(), so the answer can be false at first.
+- `showToast(message: string): void`: Displays a native Android toast message at the bottom of the screen. Values: `message` String - The message to display.
+- `showToastLong(message: string): void`: Shows the same short message as showToast(), but for longer. Values: `message` String - Text to display.
+- `speak(text: string, lang: string): void`: Reads text aloud with the voice of the phone. A new call stops the text before it. Values: `text` The text to read; `lang` The language of the text, for example "en-IN", "hi-IN" or "es".
+- `stopTTS(): void`: Stops reading aloud.
+- `vibrate(milliseconds: number): void`: Vibrates the device for the specified duration. Values: `duration` Number - Duration in milliseconds.
+
+## Storage
+
+- `clearAllData(): void`: Removes all stored data.
+- `clearCache(): void`: Clears the pages and files the app has cached, and the history the Back button uses. Values saved with saveData() and localStorage stay.
+- `clearCookies(): void`: Remove every cookie of the app (a clean sign-out); then the s2a:cookies event. **Event:** `s2a:cookies`.
+- `getAllKeys(): string`: Returns an array of all stored keys. Answers: String - JSON array of keys.
+- `getCookieNames(): string`: The names of the open page's cookies as a JSON array, never their values. Answers: String - JSON array of names.
+- `getData(key: string): string`: Retrieves the value stored with the specified key. Values: `key` String - Key to look up. Answers: String - The stored value, or empty string if not found.
+- `removeData(key: string): void`: Removes the value stored with the specified key. Values: `key` String - Key to remove.
+- `saveData(key: string, value: string): void`: Stores a value with the specified key. Values are stored as strings. Values: `key` String - Unique identifier for the data; `value` String - Data to store (use JSON.stringify for objects).
+- `secureGet(key: string): string | null`: Read an encrypted value (null when missing). Values: `key` The name you saved it under. Answers: String, or null when missing.
+- `secureRemove(key: string): boolean`: Delete an encrypted value. Values: `key` The name you saved it under.
+- `secureSave(key: string, value: string): boolean`: Save a value encrypted with a key kept in the phone's secure hardware (true when saved). Values: `key` A name of up to 100 characters; `value` Text of up to 64 KB.
+
+## Device
+
+- `getBatteryStatus(): string`: Returns the battery level and whether the phone is charging, as a JSON string. Answers: String - JSON with level (0 to 100, or -1 when unknown), isCharging (true or false) and percentage (for example "75%").
+- `getDeviceInfo(): string`: Returns detailed information about the device. Answers: String - JSON object with device details.
+- `getLocale(): string`: The phone's language and region, for example "hi-IN".
+- `getNetworkStatus(): string`: Returns the current network connection type. Answers: String - "wifi", "mobile", or "none".
+- `getStorageInfo(): string`: Free and total space on the phone, in bytes. Answers: String - JSON with freeBytes and totalBytes.
+- `getTimezone(): string`: The phone's time zone, for example "Asia/Kolkata".
+- `isAppInstalled(packageName: string): boolean`: Whether another app is on the phone. Only apps with an icon can be found. Values: `packageName` The package name, from the app's Google Play address.
+- `isDarkMode(): boolean`: Whether the phone is set to dark mode.
+- `isLocationEnabled(): boolean`: Tells you whether location is switched on on the phone. To read the position itself, use the standard navigator.geolocation of the browser; it works inside the app once the Location permission is enabled for your app. Answers: Boolean - true when GPS or network location is on.
+- `isOnline(): boolean`: Checks if device has internet connection. Answers: Boolean - true if connected.
+
+## Pages and navigation
+
+- `canGoBack(): boolean`: Checks if there is history to go back to. Answers: Boolean - true if can go back.
+- `canGoForward(): boolean`: Checks if there is a page to go forward to. Answers: Boolean - true if can go forward.
+- `closeScreen(): void`: Closes a screen that was opened with openInNewScreen(). On the first screen of the app it does nothing.
+- `exitApp(): void`: Closes the app.
+- `getCurrentUrl(): string`: The address of the page that is open in the app.
+- `getPageTitle(): string`: The title of the page that is open in the app.
+- `goBack(): boolean`: Navigates back in the WebView history. Answers: Boolean - true if there was a page to go to.
+- `goForward(): boolean`: Goes forward one page, after going back. Answers: Boolean - true if there was a page to go to.
+- `goHome(): void`: Opens the start page of the app: the website address from the dashboard.
+- `loadUrl(url: string): void`: Opens an address on the screen that is open now. Values: `url` String - The full address to open.
+- `minimizeApp(): void`: Shows the home screen of the phone. The app stays open in the background.
+- `openAsTab(url: string): void`: Opens an address on the same screen, for a menu of your own at the bottom of the page. If the open page has the same ?page= value, it is only refreshed. Values: `url` String - The full address to open.
+- `openInNewScreen(url: string): void`: Opens an address inside your app on a new screen, on top of the current page. The back button returns to where the person was. To go to an address in the current screen, use loadUrl(url). Values: `url` String - Address to open.
+- `reload(): void`: Reloads the current page.
+- `retryLoading(): void`: Loads the address of the open page again. If no page is open, it opens the start page of the app.
+
+## Other apps
+
+- `makeCall(phoneNumber: string): void`: Opens the phone app with the number filled in. The person starts the call. Values: `phoneNumber` The number, with the country code.
+- `openApp(packageName: string): boolean`: Opens another app. If it is not found, the person sees "App not found" and your page gets false. Values: `packageName` The package name, from the app's Google Play address. Answers: Boolean - true if the app was opened.
+- `openBrowser(url: string): void`: Opens an address outside your app: in the browser, or in the app that handles it (maps, the Play Store, email, the dialler). Values: `url` String - Address to open.
+- `openPlayStore(): void`: Opens the page of your app on Google Play. Your app must be published there.
+- `openPlayStoreFor(packageName: string): void`: Opens the page of another app on Google Play. Values: `packageName` The package name, from the app's Google Play address.
+- `sendEmail(to: string, subject: string, body: string): void`: Opens an email app with everything filled in. The person sends it. Values: `to` The email address; `subject` The subject; `body` The text of the email.
+- `sendSMS(phoneNumber: string, message: string): void`: Opens the messages app with the number and the text filled in. The person sends it. Values: `phoneNumber` The number, with the country code; `message` The text of the message.
+
+## Sharing
+
+- `share(text: string): void`: Opens the share sheet of the phone with your text. Values: `text` String - The text to share.
+- `shareCurrentPage(): void`: Shares the title and the address of the open page.
+- `shareImageWithText(base64Image: string, text: string, title: string): void`: Shares a picture with a caption through the share sheet. The picture is passed as base64 data (without the "data:image/png;base64," prefix), not as an address. Values: `base64Image` String - The picture as base64; `text` String - Caption shared with the picture; `title` String - Title of the share sheet.
+- `shareUrl(url: string, title: string): void`: Opens the share sheet of the phone with a link and a title. To share plain text, use shareWithTitle(text, title) or share(text). shareCurrentPage() shares the page that is open. Values: `url` String - Link to share; `title` String - Title shown with the link.
+- `shareWithTitle(text: string, title: string): void`: Shares text with a title. Email apps use the title as the subject. Values: `text` String - The text to share; `title` String - The title.
+
+## Receive shares
+
+- `clearSharedContent(): void`: Forget what was shared in.
+- `getSharedImage(): string`: The picture shared into your app. Answers: String - the picture as base64, "" when none.
+- `getSharedSource(): string`: Which app it came from. Answers: String - the other app's package name, for example "com.whatsapp".
+- `getSharedText(): string`: The text shared into your app. Answers: String - "" when nothing was shared.
+- `hasSharedContent(): boolean`: Whether something was shared into your app.
+
+## Files
+
+- `downloadDataUrl(dataUrl: string, fileName: string): void`: Save a data: address as a file in Downloads. Values: `dataUrl` A data: address, for example from canvas.toDataURL(); `fileName` The name to save it as.
+- `downloadUrl(url: string, fileName: string, referer: string): void`: Download any web address into the phone's Downloads (empty fileName: the server's name). Values: `url` The file's https address; `fileName` The name to save it as, or ""; `referer` The page it comes from, usually location.href.
+- `saveBlobData(base64Data: string, fileName: string, mimeType: string): void`: Saves a file your page made itself (a generated PDF, a CSV, a picture from a canvas) to the Downloads folder. For a file that has an address, a normal download link is all you need. Values: `base64Data` String - The file as base64; `fileName` String - Name to save it under; `mimeType` String - For example "text/csv" or "application/pdf".
+- `saveImageToGallery(url: string): void`: Save an image (web or data: address) into the phone's gallery; then s2a:gallery. Values: `url` An https address of an image, or a data:image address. **Event:** `s2a:gallery`.
+
+## Notifications
+
+- `cancelNotifications(): void`: Clears all notifications of the app from the notification tray. **Switch:** Push Notifications module.
+- `getFCMToken(): string`: Returns the current device FCM token for custom server implementations. Answers: String - The FCM token or empty string. **Switch:** Push Notifications module.
+- `registerFCMToken(userId: string): void`: Associates the device FCM token with a user ID. Call this after user logs in. Values: `userId` String - Your unique identifier for this user. **Switch:** Push Notifications module.
+- `requestNotificationPermission(): void`: Asks the person to allow notifications (Android 13 and newer). The answer comes as s2a:permission. Answers: Nothing; the answer comes as the s2a:permission event.
+- `showNotification(title: string, message: string): void`: Displays a local notification on the device. Values: `title` String - Notification title; `message` String - Notification body. **Switch:** Push Notifications module.
+- `unregisterFCMToken(): void`: Removes the FCM token association. Call this when user logs out.
+
+## Permissions and settings
+
+- `getPermissionState(name: string): string`: granted, denied, denied_forever, not_asked or unavailable. Values: `name` "camera", "microphone", "location", "bluetooth" or "notifications".
+- `hasPermission(permission: string): boolean`: Whether the person has allowed a permission. Values: `permission` "camera", "microphone", "location", "bluetooth" or "notifications".
+- `openAppSettings(): void`: Open the settings page of this app.
+- `openBluetoothSettings(): void`: Opens the Bluetooth settings, for example to connect a printer.
+- `openLocationSettings(): void`: Opens the location settings, to switch location on for the whole phone.
+- `openSettings(): void`: Opens the settings of the phone.
+- `openWifiSettings(): void`: Opens the Wi-Fi settings.
+- `requestBluetoothPermission(): void`: Asks the person for Bluetooth. The same as requestPermission("bluetooth"). Answers: Nothing; the answer comes as the s2a:permission event. **Switch:** App Permissions, Bluetooth.
+- `requestCameraPermission(): void`: Asks the person for the camera. The same as requestPermission("camera"). Answers: Nothing; the answer comes as the s2a:permission event.
+- `requestLocationPermission(): void`: Asks the person for their location. The same as requestPermission("location"). Answers: Nothing; the answer comes as the s2a:permission event. **Switch:** App Permissions, Location Services.
+- `requestMicPermission(): void`: Asks the person for the microphone. The same as requestPermission("microphone"). Answers: Nothing; the answer comes as the s2a:permission event.
+- `requestPermission(permission: string): void`: Asks the person for a permission; the answer comes as s2a:permission. Values: `permission` "camera", "microphone", "location", "bluetooth" or "notifications". **Event:** `s2a:permission`.
+
+## Biometric sign-in
+
+- `authenticate(callbackName: string): void`: Shows the biometric authentication dialog. User can use fingerprint, face, or PIN depending on device. Values: `callbackName` String - Global function to receive authentication result. **Switch:** Biometrics module.
+- `isBiometricAvailable(): boolean`: Checks if biometric authentication is available on the device. Answers: Boolean - true if device has biometric capability.
+- `isBiometricEnabled(): boolean`: Whether the app lock is on for this app: when the app opens, or for protected pages. authenticate() works only when it is.
+
+## Ads
+
+- `hideBannerAd(): void`: Hides the banner ad.
+- `isAdMobEnabled(): boolean`: Whether ads are switched on for this app.
+- `isInterstitialAdReady(): boolean`: Checks if an interstitial ad is loaded and ready. Answers: Boolean - true if ready.
+- `isRewardedAdReady(): boolean`: Checks if a rewarded ad is loaded and ready. Answers: Boolean - true if ready.
+- `showBannerAd(): void`: Displays banner ad at configured position (top or bottom). **Switch:** AdMob module.
+- `showInterstitialAd(): void`: Shows a full-screen ad. When it closes, or when no ad was ready, the app calls your global function onInterstitialAdClosed(shown). **Switch:** AdMob module.
+- `showRewardedAd(): void`: Shows a rewarded video ad. When the person has earned the reward, the app calls your global function onRewardEarned(success, amount, type). Closing the ad too early calls nothing. **Switch:** AdMob module.
+
+## Launch and app events
+
+- `backDefault(): void`: Do what Back normally does: go back a page, or leave the app on the first page.
+- `getInstallInfo(): string`: When the app was installed and last updated, and its version. Answers: String - JSON with installedAt and updatedAt (milliseconds, like Date.now()), firstLaunchAfterUpdate, versionName and versionCode.
+- `getLaunchCount(): number`: How many times the app has been opened on this phone.
+- `getLaunchSource(): string`: How the app was opened this time: from its icon, a notification (with its data), a shared item, a link or an app shortcut. Answers: String - JSON with source ("icon", "notification", "share", "link" or "shortcut") and data.
+- `handleBack(on: boolean): void`: Let your page decide what Back does (true), or give Back its usual job again (false). Values: `on` true while your page has a menu or a dialog open.
+- `isFirstLaunch(): boolean`: True only on the very first open after the app is installed.
+- `isFirstLaunchOfVersion(): boolean`: True once after each update of the app, for a "What's new" message.
+
+## Screen
+
+- `getSafeArea(): string`: The space the status bar, the navigation bar and the camera cut-out take, in pixels of your page. Answers: String - JSON with top, bottom, left and right.
+- `keepScreenOn(on: boolean): void`: Keep the screen from turning off while your page is open (true), or let it turn off again (false). Values: `on` true or false.
+- `setBrightness(level: number): void`: Screen brightness from 0 to 1 for this app; -1 gives the phone its own brightness back. Values: `level` 0 (darkest) to 1 (brightest), or -1.
+- `setFullScreen(on: boolean): void`: Hide the status and navigation bars (true), or show them again (false). Values: `on` true or false.
+- `setOrientation(mode: string): void`: Turn the screen: portrait, landscape, auto or default (the app setting). Values: `mode` "portrait", "landscape", "auto" or "default".
+- `setSecureScreen(on: boolean): void`: Block screenshots and screen recording of the open page, until the next page loads. Values: `on` true to block, false to allow again.
+- `setStatusBarColor(color: string, darkIcons: boolean): boolean`: The colour behind the status bar, with dark or light icons on it. Values: `color` A colour such as "#0f172a"; `darkIcons` true for dark icons (on a light colour), false for light icons. Answers: Boolean - false when the colour is not valid.
+
+## Quick actions
+
+- `addToCalendar(json: string): string`: Opens the calendar app with an event filled in; the person saves it there. Values: `json` JSON text with title, start and end (milliseconds), and optionally location, description and allDay. Answers: String - JSON with ok.
+- `getDirections(lat: number, lng: number): void`: Opens directions to a place in the maps app, from where the phone is. Values: `lat` Latitude; `lng` Longitude.
+- `openMaps(lat: number, lng: number, label: string): void`: Shows a place in the maps app. Values: `lat` Latitude; `lng` Longitude; `label` The name shown on the pin.
+- `pickContact(): void`: Opens the phone's contact picker; the person picks one contact and your page gets its name and number with s2a:contact. No contacts permission is needed. Switch on Contacts in your dashboard, App Functions. **Event:** `s2a:contact`. **Switch:** App Functions, Contacts.
+- `print(): void`: Opens Android's print screen for the open page, with Save as PDF.
+- `setBadgeCount(count: number): void`: The number Android attaches to the app's next notifications (0 removes it). Values: `count` A number, 0 or more.
+
+## Google Play
+
+- `checkForUpdate(): void`: Asks Google Play whether a newer version exists; the answer comes as s2a:update with step "check", available, flexibleAllowed and immediateAllowed. **Event:** `s2a:update`.
+- `completeUpdate(): void`: Restart into a flexible update once it is downloaded. **Event:** `s2a:update`.
+- `getInstallReferrer(): void`: Tells which ad or link led to the install: add &referrer=utm_source%3Dinstagram%26utm_campaign%3Ddiwali to your Google Play link. Switch on Install source in your dashboard, App Functions, then rebuild (off by default; off answers "off"). The answer is kept, so later calls answer at once. If you connect it to ads or people, say so in Google Play's data safety form. **Event:** `s2a:referrer`. **Switch:** App Functions, Install source.
+- `requestReview(): void`: Asks Google Play to show its rating dialog over your app. Google decides whether it appears (it limits how often a person sees it) and never tells the app whether the person rated. When the request ends, your page gets s2a:review. Ask after something went well, for example a finished order, not on the first screen. **Event:** `s2a:review`.
+- `startUpdate(type: string): void`: Starts the update: "flexible" (downloads while the app is used) or "immediate" (Google Play's full-screen update). Values: `type` "flexible" or "immediate". **Event:** `s2a:update`.
+
+## QR scanner and reminders
+
+- `cancelScheduledNotification(id: string): boolean`: Cancel one reminder (true when it existed). Values: `id` The id you gave, or the one scheduleNotification answered.
+- `getScheduledNotifications(): string`: The reminders still to come as a JSON array, soonest first. Answers: String - JSON array of {id, at, title, body, url}.
+- `scanQRCode(): void`: Google's scanner screen; the s2a:scan event gets the text and kind (switch on QR scanner in App Functions). **Event:** `s2a:scan`. **Switch:** App Functions, QR scanner.
+- `scheduleNotification(json: string): string`: A notification later, within about 10 minutes of the time; answers {ok, id, at} (switch on Reminders). Values: `json` JSON text with title, body, at (milliseconds) or inMinutes, url (opened on tap) and id. Answers: String - JSON with ok, id and at, or ok false with code no_permission, bad_input, bad_time, bad_url, too_many or off. **Switch:** App Functions, Reminders.
+
+## Checks
+
+- `bridgeVersion(): number`: A number that goes up when functions are added (6 = the latest).
+- `has(name: string): boolean`: Whether this app has a function, for example has("requestReview"). Values: `name` A function name.
+- `isPageAllowed(): boolean`: Whether this page may use every function (see Which websites can call).
+
+## Debugging
+
+- `log(message: string): void`: Writes a line to the Android log. Read it in Android Studio (Logcat) with the tag Shift2AppJS; the line starts with "JS:". Values: `message` The text to write.
+- `logError(message: string): void`: Writes an error to the Android log, with the same tag. Values: `message` The text to write.
+
+## Older names: do not use in new code
+
+`cancelAllNotifications`, `deleteData`, `goToHome`, `loadData`, `logMessage`, `navigateTo`, `openExternal`, `openInBrowser`, `reloadPage`, `setToast`, `shareText`. They still work; the entry in `shift2app.d.ts` names the current one.
+
+
+==================== references/push-and-user-ids.md ====================
+
+# Push notifications and user IDs
+
+The website says who is signed in with a cookie; the website's **server** sends the message with an API key. Never call this API from a page: the key would be public.
+
+## Notifications API
+
+`POST https://shift2app.com/site/apis/v1/notifications.php`
+
+Requirements: the app is on the Pro plan (every new app starts on Pro free for its first year, the launch offer), the Push Notifications module is on, and a Firebase project is connected in the dashboard (Push Notifications, Configure). API keys are made in the dashboard under Developers, API Keys; a key is shown once, works for one app, and starts with `s2a_live_`. Up to 10 active keys per app.
+
+### Authentication
+
+Send `Authorization: Bearer s2a_live_...` or `X-Api-Key: s2a_live_...`. Call it from a server only; there are no CORS headers.
+
+### Request body (JSON)
+
+| Field | Type | Rules |
+|---|---|---|
+| title | string | Required, up to 100 characters |
+| body | string | Required, up to 400 characters |
+| to | "all" or {"user_ids": [...]} | Required. Up to 1000 IDs; not empty and not "0" |
+| link | string | Optional http(s) address opened on tap, up to 400 characters |
+| image | string | Optional http(s) image address |
+| buttons | array | Optional, up to 3 of {"title", "url"}; title up to 40 characters |
+| dry_run | boolean | Optional. true checks and counts without sending or saving |
+
+The body can be at most 32 KB.
+
+### Success (HTTP 200)
+
+```json
+{"ok": true, "status": "sent", "id": 634, "total": 3, "sent": 3, "failed": 0, "removed": 0, "message": "Delivered to 3 of 3 devices."}
+```
+
+- `sent`: Delivered to every device.
+- `partial`: Delivered to some devices; the rest refused it.
+- `no_devices`: Nobody to send to. Nothing was sent.
+- `dry_run`: Dry run passed. Nothing was sent.
+
+`removed` counts phones that no longer have the app; they are dropped from the list. Do not retry a 200, even `partial`.
+
+### Errors
+
+```json
+{"ok": false, "error": {"code": "invalid_request", "message": "Enter a title."}}
+```
+
+| HTTP | code | Meaning | What to do |
+|---|---|---|---|
+| 400 | invalid_json | The body is not a JSON object. | Send Content-Type: application/json and check the quoting. |
+| 400 | invalid_request | A field is missing or wrong. The message says which. | Fix the field named in the message. |
+| 401 | unauthorized | No key, an unknown key, or a revoked key. | Check the header. Make a new key under API Keys if it was revoked. |
+| 403 | module_off | Push Notifications is off, or the app is not on Pro. | Upgrade the app or switch the module on. |
+| 404 | app_not_found | The app this key belongs to was deleted. | Use a key of an existing app. |
+| 405 | method_not_allowed | Only POST is accepted. | Send a POST. |
+| 409 | not_configured | Firebase is not set up for this app. | Connect Firebase under Push Notifications, Configure. |
+| 409 | key_missing | The Firebase key file is gone from the server. | Upload it again under Push Notifications, Configure. |
+| 409 | key_rejected | Google refused the Firebase service account key. | Create a new key in Firebase and upload it under Configure. |
+| 413 | payload_too_large | The body is over 32 KB, or the message is too big for a push. | Shorten the text, links or buttons. |
+| 429 | rate_limited | More than 60 calls a minute with one key (or 120 from one address). | Wait the seconds in the Retry-After header, then retry. |
+| 500 | server_error | Something went wrong on the Shift2App side. | Check the Request Log to see whether it was sent, then retry once. |
+| 502 | all_failed | Every device refused the message. | Read the reason in the message. Often the Firebase project does not match the app. |
+| 503 | not_ready | The API is not switched on on this server. | Contact support. |
+
+### Limits
+
+- 60 requests a minute per key, 120 per IP address; 429 comes with `Retry-After` (seconds).
+- Retry 429 after Retry-After, and network errors or 5xx once or twice. Do not retry other 4xx.
+
+### Examples
+
+#### curl
+
+```bash
+curl -X POST https://shift2app.com/site/apis/v1/notifications.php \
+  -H "Authorization: Bearer $S2A_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Order shipped",
+    "body": "Your order #1042 is on its way.",
+    "link": "https://example.com/orders/1042",
+    "to": {"user_ids": ["42"]}
+  }'
+```
+
+#### PHP
+
+```php
+$ch = curl_init("https://shift2app.com/site/apis/v1/notifications.php");
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        "Authorization: Bearer " . getenv("S2A_API_KEY"),
+        "Content-Type: application/json",
+    ],
+    CURLOPT_POSTFIELDS => json_encode([
+        "title" => "Order shipped",
+        "body"  => "Your order #1042 is on its way.",
+        "to"    => ["user_ids" => ["42"]],
+    ]),
+]);
+$result = json_decode(curl_exec($ch), true);
+if (empty($result["ok"])) {
+    error_log("Push failed: " . $result["error"]["code"]);
+}
+```
+
+#### Node.js
+
+```javascript
+const res = await fetch("https://shift2app.com/site/apis/v1/notifications.php", {
+  method: "POST",
+  headers: {
+    "Authorization": `Bearer ${process.env.S2A_API_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    title: "Order shipped",
+    body: "Your order #1042 is on its way.",
+    to: { user_ids: ["42"] },
+  }),
+});
+const result = await res.json();
+if (!result.ok) console.error("Push failed:", result.error.code);
+```
+
+#### Python
+
+```python
+import os, requests
+
+r = requests.post(
+    "https://shift2app.com/site/apis/v1/notifications.php",
+    headers={"Authorization": f"Bearer {os.environ['S2A_API_KEY']}"},
+    json={
+        "title": "Order shipped",
+        "body": "Your order #1042 is on its way.",
+        "to": {"user_ids": ["42"]},
+    },
+    timeout=30,
+)
+result = r.json()
+if not result["ok"]:
+    print("Push failed:", result["error"]["code"])
+```
+
+## User IDs
+
+A user ID is the ID the website already uses for a person (for example a customer number). Shift2App links each phone to it so `"to": {"user_ids": ["42"]}` reaches that person's phones.
+
+How it works: the website sets the cookie `shift2app_user_id` to the person's ID after sign-in. When a page finishes loading inside the app, the app reads the cookie with JavaScript and registers the phone under that ID. Phones join the app's list only when the website gives an ID, so set `0` for visitors who are not signed in; they then receive notifications sent to "all".
+
+Rules: the cookie must not be HttpOnly; set it with path=/ on the domain the app opens; use letters, digits, - and _ (the value is sent unencoded, so +, & and spaces break it); one person can have several phones (each ID keeps its 10 most recent; a phone belongs to one ID at a time); IDs are compared as text.
+
+### Server code
+
+#### PHP
+
+```
+// After the password is checked, and on later visits while signed in.
+setcookie("shift2app_user_id", (string)$user->id, [
+    "expires"  => time() + 31536000,
+    "path"     => "/",
+    "samesite" => "Lax",
+    "httponly" => false,   // the app reads it with JavaScript
+]);
+```
+
+#### Laravel
+
+```
+// 1. Laravel encrypts cookies. The app needs the plain value, so leave this one out:
+//    Laravel 11+: bootstrap/app.php
+//      ->withMiddleware(fn ($m) => $m->encryptCookies(except: ['shift2app_user_id']))
+//    Laravel 10 and older: app/Http/Middleware/EncryptCookies.php
+//      protected $except = ['shift2app_user_id'];
+
+// 2. After login. The last argument turns HttpOnly off so the app can read it.
+Cookie::queue(cookie('shift2app_user_id', (string) auth()->id(), 525600, '/', null, null, false));
+```
+
+#### Node.js (Express)
+
+```
+// In your login route, after the password is checked.
+res.cookie("shift2app_user_id", String(user.id), {
+  path: "/",
+  maxAge: 365 * 24 * 60 * 60 * 1000,
+  sameSite: "lax",
+  httpOnly: false, // the app reads it with JavaScript
+});
+```
+
+#### Django
+
+```
+# In your login view, after login(request, user).
+response.set_cookie(
+    "shift2app_user_id", str(request.user.id),
+    max_age=365 * 24 * 60 * 60, path="/", samesite="Lax",
+    httponly=False,  # the app reads it with JavaScript
+)
+```
+
+#### Ruby on Rails
+
+```
+# In your sessions controller, after signing the user in.
+cookies[:shift2app_user_id] = {
+  value: current_user.id.to_s,
+  expires: 1.year,
+  path: "/",
+  same_site: :lax,
+  httponly: false # the app reads it with JavaScript
+}
+```
+
+#### ASP.NET Core
+
+```
+// After SignInAsync succeeds.
+Response.Cookies.Append("shift2app_user_id", user.Id.ToString(), new CookieOptions
+{
+    Path = "/",
+    MaxAge = TimeSpan.FromDays(365),
+    SameSite = SameSiteMode.Lax,
+    HttpOnly = false // the app reads it with JavaScript
+});
+```
+
+### In the page, WordPress, Shopify, Google Tag Manager
+
+#### JavaScript
+
+```
+// In the page, after sign-in and on later pages while signed in.
+// user.id is the ID your site already has for this person.
+document.cookie = "shift2app_user_id=" + user.id + "; path=/; max-age=31536000; SameSite=Lax";
+```
+
+#### WordPress
+
+```
+// In your theme's functions.php or a small plugin.
+add_action("wp_login", function ($login, $user) {
+    setcookie("shift2app_user_id", (string)$user->ID, time() + 31536000, "/");
+}, 10, 2);
+
+add_action("wp_logout", function () {
+    setcookie("shift2app_user_id", "", time() - 3600, "/");
+});
+```
+
+#### Shopify
+
+```
+{% comment %} In theme.liquid, just before </body>. {% endcomment %}
+{% if customer %}
+<script>
+  document.cookie = "shift2app_user_id={{ customer.id }}; path=/; max-age=31536000; SameSite=Lax";
+</script>
+{% endif %}
+```
+
+#### Google Tag Manager
+
+```
+<!-- A Custom HTML tag that fires on pages where the person is signed in.
+     {{User ID}} is a GTM variable holding your site's ID for them,
+     for example a Data Layer variable named userId. -->
+<script>
+  document.cookie = "shift2app_user_id=" + {{User ID}} + "; path=/; max-age=31536000; SameSite=Lax";
+</script>
+```
+
+### Straight away through the app (window.Shift2AppJS)
+
+```javascript
+// Inside the app this links the phone straight away. In a normal browser
+// window.Shift2AppJS does not exist, so nothing happens.
+if (window.Shift2AppJS && window.Shift2AppJS.registerFCMToken) {
+  window.Shift2AppJS.registerFCMToken(String(user.id));
+}
+```
+
+### Visitors not signed in
+
+```javascript
+// When nobody is signed in. "0" means "this phone, no particular person".
+if (!document.cookie.includes("shift2app_user_id=")) {
+  document.cookie = "shift2app_user_id=0; path=/; max-age=31536000; SameSite=Lax";
+}
+```
+
+### Signing out
+
+The phone goes back to "not signed in" and still gets notifications sent to everyone. iOS apps built before 12 November 2026 only forget the ID on the phone; rebuild the app to get the same behaviour.
+
+```javascript
+// 1. Remove the cookie, or the next page links the phone to them again.
+document.cookie = "shift2app_user_id=; path=/; max-age=0";
+
+// 2. Unlink the phone from this person. It stays in the app as "signed out",
+//    so it still gets messages sent to everyone.
+if (window.Shift2AppJS && window.Shift2AppJS.unregisterFCMToken) {
+  window.Shift2AppJS.unregisterFCMToken();
+}
+```
+
+### Signed IDs (stop anyone posing as another user)
+
+A plain ID can be guessed: someone could change the cookie to another ID and receive that person's notifications. To prevent this, sign the ID on the server. Copy the signing secret from the dashboard (Developers, User IDs, Keep IDs safe) to the server environment as S2A_UID_SECRET. Set the cookie to `<id>.<signature>`, where the signature is HMAC-SHA256 of the ID with the secret, as 64 lowercase hex characters. Then switch on "Accept signed IDs only" on the same dashboard page. Installed apps need no update. A phone that sends an unsigned or wrongly signed ID is then kept as not signed in (it still receives notifications sent to "all"). The guest ID `0` needs no signature. In a single page app, pass the signed value to `window.Shift2AppJS.registerFCMToken()`. Plain page JavaScript and Google Tag Manager cannot keep a secret, so the signature must come from a server (Shopify Liquid and WordPress can sign).
+
+#### PHP
+
+```
+// Where you set the cookie today, add the signature after a dot.
+$id  = (string)$user->id;
+$sig = hash_hmac("sha256", $id, getenv("S2A_UID_SECRET"));
+
+setcookie("shift2app_user_id", $id . "." . $sig, [
+    "expires"  => time() + 31536000,
+    "path"     => "/",
+    "samesite" => "Lax",
+    "httponly" => false,   // the app reads it with JavaScript
+]);
+```
+
+#### Node.js
+
+```
+const crypto = require("crypto");
+
+const id  = String(user.id);
+const sig = crypto.createHmac("sha256", process.env.S2A_UID_SECRET).update(id).digest("hex");
+
+res.cookie("shift2app_user_id", `${id}.${sig}`, {
+  path: "/",
+  maxAge: 365 * 24 * 60 * 60 * 1000,
+  sameSite: "lax",
+  httpOnly: false, // the app reads it with JavaScript
+});
+```
+
+#### Python
+
+```
+import hashlib, hmac, os
+
+uid = str(request.user.id)
+sig = hmac.new(os.environ["S2A_UID_SECRET"].encode(), uid.encode(), hashlib.sha256).hexdigest()
+
+response.set_cookie(
+    "shift2app_user_id", f"{uid}.{sig}",
+    max_age=365 * 24 * 60 * 60, path="/", samesite="Lax",
+    httponly=False,  # the app reads it with JavaScript
+)
+```
+
+#### Ruby
+
+```
+require "openssl"
+
+id  = current_user.id.to_s
+sig = OpenSSL::HMAC.hexdigest("SHA256", ENV["S2A_UID_SECRET"], id)
+
+cookies[:shift2app_user_id] = {
+  value: "#{id}.#{sig}", expires: 1.year, path: "/",
+  same_site: :lax, httponly: false # the app reads it with JavaScript
+}
+```
+
+#### WordPress
+
+```
+// In functions.php or a small plugin. Put the secret in wp-config.php:
+//   define("S2A_UID_SECRET", "s2a_uid_...");
+add_action("wp_login", function ($login, $user) {
+    $id  = (string)$user->ID;
+    $sig = hash_hmac("sha256", $id, S2A_UID_SECRET);
+    setcookie("shift2app_user_id", $id . "." . $sig, time() + 31536000, "/");
+}, 10, 2);
+```
+
+#### Shopify
+
+```
+{% comment %}
+  In theme.liquid, just before </body>. Liquid runs on Shopify's servers, so the
+  secret in this file is not sent to the browser. Replace s2a_uid_... with yours.
+{% endcomment %}
+{% if customer %}
+{% assign s2a_id = customer.id | append: "" %}
+<script>
+  document.cookie = "shift2app_user_id={{ s2a_id }}.{{ s2a_id | hmac_sha256: 's2a_uid_...' }}; path=/; max-age=31536000; SameSite=Lax";
+</script>
+{% endif %}
+```
