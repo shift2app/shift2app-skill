@@ -104,7 +104,7 @@ function watchForCoins() {
 }
 ```
 
-`onRewardEarned` is not called when the person closes the video too early, so do not lock the page while you wait. Hide the banner on checkout pages with `hideBannerAd()`.
+`onRewardEarned` is not called when the person closes the video too early, so do not lock the page while you wait. Hide ads on checkout pages with `hideBannerAd()` and `hideNativeAd()`. `showNativeAd("bottom")` shows a small native ad card (or "top", or "" for the position from the AdMob page); then `s2a:nativead` comes with `detail.shown`.
 
 ## Files and photos
 

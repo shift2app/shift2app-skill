@@ -3,7 +3,7 @@ Newest version: https://shift2app.com/docs/build-with-ai
 
 # Shift2App
 
-Shift2App turns a website, or a ZIP of HTML, CSS and JavaScript files, into a native Android app. The pages run in the app's web view. Inside the app the page gets an object, `window.Shift2AppJS`, with more than 140 phone functions. The same pages also stay open in normal browsers, where that object does not exist.
+Shift2App turns a website, or a ZIP of HTML, CSS and JavaScript files, into a native Android app. The pages run in the app's web view. Inside the app the page gets an object, `window.Shift2AppJS`, with more than 150 phone functions. The same pages also stay open in normal browsers, where that object does not exist.
 
 Your job with this skill: write pages that work in both places, and use the phone where it helps.
 
@@ -62,7 +62,7 @@ Server side, the app can be recognised by `Shift2App` in the User-Agent header. 
 | Pick a contact | `pickContact` | App Functions, Contacts |
 | Add to calendar, open maps, print | `addToCalendar`, `openMaps`, `getDirections`, `window.print()` | none |
 | Fingerprint or face before a page or action | `authenticate("callbackName")` | Biometrics module |
-| Ads | `showBannerAd`, `showInterstitialAd`, `showRewardedAd` | AdMob module |
+| Ads | `showBannerAd`, `showNativeAd`, `showInterstitialAd`, `showRewardedAd` | AdMob module |
 | Camera, photos, files | an ordinary `<input type="file">` (add `capture` for the camera) | none |
 | Location | `navigator.geolocation` | App Permissions, Location Services |
 | Save a file | an ordinary download link; made in the page: `saveBlobData` | none |
@@ -77,7 +77,7 @@ How each one works, with tested examples: `references/features.md` (below).
 
 ## App events
 
-Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contact`, `s2a:permission`, `s2a:scan`, `s2a:gallery`, `s2a:update`, `s2a:cookies`, `s2a:referrer`, `s2a:resume`, `s2a:pause`, `s2a:online`, `s2a:offline`, `s2a:back`, `s2a:shared`.
+Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contact`, `s2a:permission`, `s2a:scan`, `s2a:gallery`, `s2a:update`, `s2a:cookies`, `s2a:referrer`, `s2a:nativead`, `s2a:resume`, `s2a:pause`, `s2a:online`, `s2a:offline`, `s2a:back`, `s2a:shared`.
 
 `s2a:pause` and `s2a:resume` (app left the screen, came back), `s2a:online` and `s2a:offline`, `s2a:back` (Back was pressed) and `s2a:shared` come by themselves. The others answer a function you called, and `s2a.call` waits for them for you.
 
@@ -308,7 +308,7 @@ function watchForCoins() {
 }
 ```
 
-`onRewardEarned` is not called when the person closes the video too early, so do not lock the page while you wait. Hide the banner on checkout pages with `hideBannerAd()`.
+`onRewardEarned` is not called when the person closes the video too early, so do not lock the page while you wait. Hide ads on checkout pages with `hideBannerAd()` and `hideNativeAd()`. `showNativeAd("bottom")` shows a small native ad card (or "top", or "" for the position from the AdMob page); then `s2a:nativead` comes with `detail.shown`.
 
 ## Files and photos
 
@@ -542,11 +542,13 @@ All functions with examples: https://shift2app.com/docs/shift2app.d.ts
 ## Ads
 
 - `hideBannerAd(): void`: Hides the banner ad.
+- `hideNativeAd(): void`: Takes the native ad off the screen.
 - `isAdMobEnabled(): boolean`: Whether ads are switched on for this app.
 - `isInterstitialAdReady(): boolean`: Checks if an interstitial ad is loaded and ready. Answers: Boolean - true if ready.
 - `isRewardedAdReady(): boolean`: Checks if a rewarded ad is loaded and ready. Answers: Boolean - true if ready.
 - `showBannerAd(): void`: Displays banner ad at configured position (top or bottom). **Switch:** AdMob module.
 - `showInterstitialAd(): void`: Shows a full-screen ad. When it closes, or when no ad was ready, the app calls your global function onInterstitialAdClosed(shown). **Switch:** AdMob module.
+- `showNativeAd(position: string | null): void`: Shows the native ad at the "top" or the "bottom" of the screen. With an empty text it uses the position from the AdMob page. The page then gets the event s2a:nativead, with detail.shown true or false. Values: `position` "top", "bottom" or "" (the position from the AdMob page). **Event:** `s2a:nativead`. **Switch:** AdMob module.
 - `showRewardedAd(): void`: Shows a rewarded video ad. When the person has earned the reward, the app calls your global function onRewardEarned(success, amount, type). Closing the ad too early calls nothing. **Switch:** AdMob module.
 
 ## Launch and app events
@@ -603,6 +605,10 @@ All functions with examples: https://shift2app.com/docs/shift2app.d.ts
 
 - `log(message: string): void`: Writes a line to the Android log. Read it in Android Studio (Logcat) with the tag Shift2AppJS; the line starts with "JS:". Values: `message` The text to write.
 - `logError(message: string): void`: Writes an error to the Android log, with the same tag. Values: `message` The text to write.
+
+## More
+
+- `state(id: string, on: boolean, title: string, artist: string): void`: See the JavaScript Bridge docs.
 
 ## Older names: do not use in new code
 

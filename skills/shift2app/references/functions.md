@@ -134,11 +134,13 @@ All functions with examples: `shift2app.d.ts` beside this file, or https://shift
 ## Ads
 
 - `hideBannerAd(): void`: Hides the banner ad.
+- `hideNativeAd(): void`: Takes the native ad off the screen.
 - `isAdMobEnabled(): boolean`: Whether ads are switched on for this app.
 - `isInterstitialAdReady(): boolean`: Checks if an interstitial ad is loaded and ready. Answers: Boolean - true if ready.
 - `isRewardedAdReady(): boolean`: Checks if a rewarded ad is loaded and ready. Answers: Boolean - true if ready.
 - `showBannerAd(): void`: Displays banner ad at configured position (top or bottom). **Switch:** AdMob module.
 - `showInterstitialAd(): void`: Shows a full-screen ad. When it closes, or when no ad was ready, the app calls your global function onInterstitialAdClosed(shown). **Switch:** AdMob module.
+- `showNativeAd(position: string | null): void`: Shows the native ad at the "top" or the "bottom" of the screen. With an empty text it uses the position from the AdMob page. The page then gets the event s2a:nativead, with detail.shown true or false. Values: `position` "top", "bottom" or "" (the position from the AdMob page). **Event:** `s2a:nativead`. **Switch:** AdMob module.
 - `showRewardedAd(): void`: Shows a rewarded video ad. When the person has earned the reward, the app calls your global function onRewardEarned(success, amount, type). Closing the ad too early calls nothing. **Switch:** AdMob module.
 
 ## Launch and app events
@@ -195,6 +197,10 @@ All functions with examples: `shift2app.d.ts` beside this file, or https://shift
 
 - `log(message: string): void`: Writes a line to the Android log. Read it in Android Studio (Logcat) with the tag Shift2AppJS; the line starts with "JS:". Values: `message` The text to write.
 - `logError(message: string): void`: Writes an error to the Android log, with the same tag. Values: `message` The text to write.
+
+## More
+
+- `state(id: string, on: boolean, title: string, artist: string): void`: See the JavaScript Bridge docs.
 
 ## Older names: do not use in new code
 
