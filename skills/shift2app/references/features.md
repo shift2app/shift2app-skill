@@ -195,7 +195,7 @@ if (s2a.has("getLaunchSource")) {
 
 ## Offline files
 
-Files uploaded under Offline Files are inside the app at `https://appassets.androidplatform.net/<path>`. That address exists only in the app, so link to it only when `s2a.inApp`. A file named `offline.html` at the top is shown when there is no internet. New files need a new build. Allowed: up to 50 MB zipped, 4,000 files; no server files such as PHP.
+Files uploaded under Offline Files are inside the app at `https://appassets.androidplatform.net/<path>`. That address exists only in the app, so link to it only when `s2a.inApp`. A file named `offline.html` at the top is shown when there is no internet. Every app also has pages for no internet, page not found and other errors (dashboard: Offline & Error Pages); the user can upload one .html file up to 1 MB for each, with everything inside it, and its buttons can call `retryLoading()`, `goBack()` and `goHome()`. New files need a new build. Allowed: up to 50 MB zipped, 4,000 files; no server files such as PHP.
 
 ## Which websites may call
 
