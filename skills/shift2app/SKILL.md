@@ -84,7 +84,7 @@ How each one works, with tested examples: [references/features.md](references/fe
 
 ## App events
 
-Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contact`, `s2a:permission`, `s2a:scan`, `s2a:gallery`, `s2a:update`, `s2a:cookies`, `s2a:referrer`, `s2a:nativead`, `s2a:resume`, `s2a:pause`, `s2a:online`, `s2a:offline`, `s2a:back`, `s2a:shared`.
+Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contact`, `s2a:permission`, `s2a:scan`, `s2a:gallery`, `s2a:update`, `s2a:cookies`, `s2a:referrer`, `s2a:nativead`, `s2a:adprivacy`, `s2a:resume`, `s2a:pause`, `s2a:online`, `s2a:offline`, `s2a:back`, `s2a:shared`.
 
 `s2a:pause` and `s2a:resume` (app left the screen, came back), `s2a:online` and `s2a:offline`, `s2a:back` (Back was pressed) and `s2a:shared` come by themselves. The others answer a function you called, and `s2a.call` waits for them for you.
 

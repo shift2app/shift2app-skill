@@ -136,8 +136,10 @@ All functions with examples: `shift2app.d.ts` beside this file, or https://shift
 - `hideBannerAd(): void`: Hides the banner ad.
 - `hideNativeAd(): void`: Takes the native ad off the screen.
 - `isAdMobEnabled(): boolean`: Whether ads are switched on for this app.
+- `isAdPrivacyNeeded(): boolean`: Whether this visitor must be able to change the choice about ads. The app knows it a moment after the start; if the answer changes, the page gets the event s2a:adprivacy.
 - `isInterstitialAdReady(): boolean`: Checks if an interstitial ad is loaded and ready. Answers: Boolean - true if ready.
 - `isRewardedAdReady(): boolean`: Checks if a rewarded ad is loaded and ready. Answers: Boolean - true if ready.
+- `showAdPrivacy(): void`: Opens the window where the visitor can change the choice about ads. When it closes, the page gets the event s2a:adprivacy, with detail.needed true or false. **Event:** `s2a:adprivacy`.
 - `showBannerAd(): void`: Displays banner ad at configured position (top or bottom). **Switch:** AdMob module.
 - `showInterstitialAd(): void`: Shows a full-screen ad. When it closes, or when no ad was ready, the app calls your global function onInterstitialAdClosed(shown). **Switch:** AdMob module.
 - `showNativeAd(position: string | null): void`: Shows the native ad at the "top" or the "bottom" of the screen. With an empty text it uses the position from the AdMob page. The page then gets the event s2a:nativead, with detail.shown true or false. Values: `position` "top", "bottom" or "" (the position from the AdMob page). **Event:** `s2a:nativead`. **Switch:** AdMob module.
