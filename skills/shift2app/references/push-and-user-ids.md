@@ -18,13 +18,18 @@ Send `Authorization: Bearer s2a_live_...` or `X-Api-Key: s2a_live_...`. Call it 
 |---|---|---|
 | title | string | Required, up to 100 characters |
 | body | string | Required, up to 400 characters |
-| to | "all" or {"user_ids": [...]} | Required. Up to 1000 IDs; not empty and not "0" |
+| to | "all", {"user_ids": [...]} or {"group": "name"} | Required. Up to 1000 IDs; not empty and not "0". Groups are saved on the Send Notifications page of the dashboard |
+| send_at | string or integer | Optional. Send later: ISO 8601 with zone, or seconds since 1970; one minute to 90 days ahead |
+| repeat | "day", "week" or "month" | Optional, with send_at. Again at the same clock time until cancelled |
+| time_zone | string | Optional, with repeat, for example Europe/Berlin. Default UTC |
 | link | string | Optional http(s) address opened on tap, up to 400 characters |
 | image | string | Optional http(s) image address |
 | buttons | array | Optional, up to 3 of {"title", "url"}; title up to 40 characters |
 | dry_run | boolean | Optional. true checks and counts without sending or saving |
 
 The body can be at most 32 KB.
+
+Planned messages: `GET https://shift2app.com/site/apis/v1/notifications.php` lists what is waiting, `DELETE https://shift2app.com/site/apis/v1/notifications.php?scheduled_id=12` cancels one.
 
 ### Success (HTTP 200)
 
@@ -36,6 +41,9 @@ The body can be at most 32 KB.
 - `partial`: Delivered to some devices; the rest refused it.
 - `no_devices`: Nobody to send to. Nothing was sent.
 - `dry_run`: Dry run passed. Nothing was sent.
+- `scheduled`: Planned for later (send_at). The answer carries its scheduled_id.
+- `listed`: The planned messages that are waiting.
+- `cancelled`: The planned message was cancelled.
 
 `removed` counts phones that no longer have the app; they are dropped from the list. Do not retry a 200, even `partial`.
 
@@ -52,7 +60,8 @@ The body can be at most 32 KB.
 | 401 | unauthorized | No key, an unknown key, or a revoked key. | Check the header. Make a new key under API Keys if it was revoked. |
 | 403 | module_off | Push Notifications is off, or the app is not on Pro. | Upgrade the app or switch the module on. |
 | 404 | app_not_found | The app this key belongs to was deleted. | Use a key of an existing app. |
-| 405 | method_not_allowed | Only POST is accepted. | Send a POST. |
+| 404 | not_found | No planned message with this scheduled_id is waiting. | GET the endpoint to see what is waiting. |
+| 405 | method_not_allowed | Only POST, GET and DELETE are accepted. | POST to send, GET to list planned messages, DELETE to cancel one. |
 | 409 | not_configured | Firebase is not set up for this app. | Connect Firebase under Push Notifications, Configure. |
 | 409 | key_missing | The Firebase key file is gone from the server. | Upload it again under Push Notifications, Configure. |
 | 409 | key_rejected | Google refused the Firebase service account key. | Create a new key in Firebase and upload it under Configure. |
@@ -285,6 +294,8 @@ if (window.Shift2AppJS && window.Shift2AppJS.registerFCMToken) {
 ```
 
 ### Visitors not signed in
+
+Apps built since December 2026 register such phones by themselves once notifications are allowed. For older apps:
 
 ```javascript
 // When nobody is signed in. "0" means "this phone, no particular person".

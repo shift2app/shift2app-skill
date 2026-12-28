@@ -65,6 +65,21 @@ async function scan() {
 }
 ```
 
+## Google Sign-In
+
+Switch: the Google Sign-In module, with the web client ID of the user's Google project, then a new build. The phone shows its own Google accounts; the page gets an ID token.
+
+```js
+async function signInWithGoogle() {
+  const g = await s2a.call("googleSignIn");    // { ok, idToken, email, name, picture }
+  const r = await fetch("/login/google", { method: "POST", body: new URLSearchParams({ credential: g.idToken }) });
+  if (r.ok) location.reload();
+}
+googleButton.hidden = !(s2a.has("isGoogleSignInReady") && Shift2AppJS.isGoogleSignInReady());
+```
+
+The server must verify the token with Google's library (signature, audience = the web client ID, expiry) and find the user by `sub`. Never sign anyone in from `email` sent by the page. Optional: `{ nonce }`, passed to Google unchanged. Call `googleSignOut()` after signing out. Error codes: `cancelled`, `no_account`, `setup` (client ID, package name or SHA-1 do not match), `rebuild`, `off`. Firebase and Supabase examples: https://shift2app.com/docs/google-sign-in
+
 ## Contacts and calendar
 
 `pickContact` (Switch: App Functions, Contacts) answers `{ name, phone }` of the one contact the person picks. `addToCalendar` needs no switch:
@@ -195,7 +210,7 @@ if (s2a.has("getLaunchSource")) {
 
 ## Offline files
 
-Files uploaded under Offline Files are inside the app at `https://appassets.androidplatform.net/<path>`. That address exists only in the app, so link to it only when `s2a.inApp`. A file named `offline.html` at the top is shown when there is no internet. Every app also has pages for no internet, page not found and other errors (dashboard: Offline & Error Pages); the user can upload one .html file up to 1 MB for each, with everything inside it, and its buttons can call `retryLoading()`, `goBack()` and `goHome()`. New files need a new build. Allowed: up to 50 MB zipped, 4,000 files; no server files such as PHP.
+Files uploaded under Offline Files are inside the app at `https://appassets.androidplatform.net/<path>`. That address exists only in the app, so link to it only when `s2a.inApp`. A file named `offline.html` at the top is shown when there is no internet. Every app also has pages for no internet, page not found and other errors (dashboard: Offline & Error Pages); the user can upload one .html file up to 1 MB for each, with everything inside it, and its buttons can call `retryLoading()`, `goBack()` and `goHome()`. New files and new error pages reach installed apps by themselves, usually within an hour or two of using the app; files show the next time the app opens (apps built before 29 December 2026 need one new build first). Allowed: up to 50 MB zipped, 4,000 files; no server files such as PHP.
 
 ## Which websites may call
 

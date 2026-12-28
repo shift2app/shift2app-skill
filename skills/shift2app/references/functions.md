@@ -1,6 +1,6 @@
 # Every phone function of a Shift2App app
 
-Made from the app generator: bridgeVersion 6. Call them on `window.Shift2AppJS`, or with `Shift2App.call(name, ...)` / `s2a.call(name, ...)` for a Promise.
+Made from the app generator: bridgeVersion 7. Call them on `window.Shift2AppJS`, or with `Shift2App.call(name, ...)` / `s2a.call(name, ...)` for a Promise.
 Pass exactly the values shown. "Event" means the answer comes later as that event, not as a return value. "Switch" must be on in the Shift2App dashboard before the app is built.
 All functions with examples: `shift2app.d.ts` beside this file, or https://shift2app.com/docs/shift2app.d.ts
 
@@ -174,6 +174,12 @@ All functions with examples: `shift2app.d.ts` beside this file, or https://shift
 - `print(): void`: Opens Android's print screen for the open page, with Save as PDF.
 - `setBadgeCount(count: number): void`: The number Android attaches to the app's next notifications (0 removes it). Values: `count` A number, 0 or more.
 
+## Google Sign-In
+
+- `googleSignIn(json?: string): void`: Google's account list; the s2a:google event gets the ID token for your server (switch on Google Sign-In in Modules). Values: `json` Optional: JSON text with nonce, up to 500 characters. **Event:** `s2a:google`.
+- `googleSignOut(): void`: After signing out on your website: Google forgets the choice and asks again next time (s2a:googleout). **Event:** `s2a:googleout`.
+- `isGoogleSignInReady(): boolean`: Whether googleSignIn() can be used here: the module is on, set up and in this build.
+
 ## Google Play
 
 - `checkForUpdate(): void`: Asks Google Play whether a newer version exists; the answer comes as s2a:update with step "check", available, flexibleAllowed and immediateAllowed. **Event:** `s2a:update`.
@@ -191,7 +197,7 @@ All functions with examples: `shift2app.d.ts` beside this file, or https://shift
 
 ## Checks
 
-- `bridgeVersion(): number`: A number that goes up when functions are added (6 = the latest).
+- `bridgeVersion(): number`: A number that goes up when functions are added (7 = the latest).
 - `has(name: string): boolean`: Whether this app has a function, for example has("requestReview"). Values: `name` A function name.
 - `isPageAllowed(): boolean`: Whether this page may use every function (see Which websites can call).
 
@@ -199,10 +205,6 @@ All functions with examples: `shift2app.d.ts` beside this file, or https://shift
 
 - `log(message: string): void`: Writes a line to the Android log. Read it in Android Studio (Logcat) with the tag Shift2AppJS; the line starts with "JS:". Values: `message` The text to write.
 - `logError(message: string): void`: Writes an error to the Android log, with the same tag. Values: `message` The text to write.
-
-## More
-
-- `state(id: string, on: boolean, title: string, artist: string): void`: See the JavaScript Bridge docs.
 
 ## Older names: do not use in new code
 

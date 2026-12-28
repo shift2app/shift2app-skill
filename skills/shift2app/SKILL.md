@@ -4,7 +4,7 @@ description: Write website code that also works as a Shift2App Android app. Use 
 license: Apache-2.0
 metadata:
   version: "1.0"
-  bridge-version: "6"
+  bridge-version: "7"
   website: https://shift2app.com
 ---
 
@@ -66,6 +66,7 @@ Server side, the app can be recognised by `Shift2App` in the User-Agent header. 
 | Push to one person or everyone | cookie `shift2app_user_id` + the Notifications API from the server, see [references/push-and-user-ids.md](references/push-and-user-ids.md) | Push Notifications module, with the user's own Firebase project |
 | Reminder later on this phone | `scheduleNotification` | App Functions, Reminders |
 | Scan a QR code or barcode | `scanQRCode` | App Functions, QR scanner |
+| Sign in with Google | `googleSignIn`; the server verifies the token | Google Sign-In module, with the user's web client ID |
 | Pick a contact | `pickContact` | App Functions, Contacts |
 | Add to calendar, open maps, print | `addToCalendar`, `openMaps`, `getDirections`, `window.print()` | none |
 | Fingerprint or face before a page or action | `authenticate("callbackName")` | Biometrics module |
@@ -84,7 +85,7 @@ How each one works, with tested examples: [references/features.md](references/fe
 
 ## App events
 
-Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contact`, `s2a:permission`, `s2a:scan`, `s2a:gallery`, `s2a:update`, `s2a:cookies`, `s2a:referrer`, `s2a:nativead`, `s2a:adprivacy`, `s2a:resume`, `s2a:pause`, `s2a:online`, `s2a:offline`, `s2a:back`, `s2a:shared`.
+Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contact`, `s2a:permission`, `s2a:scan`, `s2a:gallery`, `s2a:update`, `s2a:cookies`, `s2a:referrer`, `s2a:nativead`, `s2a:adprivacy`, `s2a:google`, `s2a:googleout`, `s2a:resume`, `s2a:pause`, `s2a:online`, `s2a:offline`, `s2a:back`, `s2a:shared`.
 
 `s2a:pause` and `s2a:resume` (app left the screen, came back), `s2a:online` and `s2a:offline`, `s2a:back` (Back was pressed) and `s2a:shared` come by themselves. The others answer a function you called, and `s2a.call` waits for them for you.
 
@@ -95,14 +96,14 @@ Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contac
 - No feature that only works with a mouse pointer over it.
 - Use ordinary links with `href`. Pages of the website stay in the app.
 - Hide what makes no sense inside the app: "Get our app" banners, install prompts for the website.
-- Sign-in must use a redirect to the provider and back, not a small window that the page waits for. Google sign-in also needs App Links.
+- Sign-in must use a redirect to the provider and back, not a small window that the page waits for. Google sign-in needs either App Links (redirect) or the Google Sign-In module (`googleSignIn`).
 - Keep people signed in with a normal long-lived cookie that is `Secure`, `HttpOnly` and `SameSite=Lax`.
 - In a single page app, call the phone functions after the view is drawn, and remove listeners when the view goes away.
 - Selling digital goods inside an app from Google Play falls under Google Play's payment rules. Tell the user to check them.
 
 ## Apps made from files (no website)
 
-`index.html` at the top of the ZIP, relative links, exact file names (capital letters count), built output rather than source code, hash links for pages made by a script. No server code runs inside the app; call an online API with `fetch` over https. Changes reach phones only with a new build.
+`index.html` at the top of the ZIP, relative links, exact file names (capital letters count), built output rather than source code, hash links for pages made by a script. No server code runs inside the app; call an online API with `fetch` over https. Changed files reach phones by themselves after a new ZIP is uploaded (apps built before 29 December 2026 need one new build first).
 
 ## How to work
 
@@ -115,5 +116,5 @@ Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contac
 ## Testing
 
 - **Normal browser:** the page must work without `Shift2AppJS` and without errors in the console.
-- **On a phone:** website changes show at once in the installed app; a new build is needed only for switches, the app's name or icon, and files inside the app. Phone functions can be tried at https://shift2app.com/docs/playground opened in the app.
+- **On a phone:** website changes show at once in the installed app; a new build is needed only for some switches and for the app's name or icon. Phone functions can be tried at https://shift2app.com/docs/playground opened in the app.
 - You cannot run the app yourself, so say which parts you did not test.

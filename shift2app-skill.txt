@@ -59,6 +59,7 @@ Server side, the app can be recognised by `Shift2App` in the User-Agent header. 
 | Push to one person or everyone | cookie `shift2app_user_id` + the Notifications API from the server, see `references/push-and-user-ids.md` (below) | Push Notifications module, with the user's own Firebase project |
 | Reminder later on this phone | `scheduleNotification` | App Functions, Reminders |
 | Scan a QR code or barcode | `scanQRCode` | App Functions, QR scanner |
+| Sign in with Google | `googleSignIn`; the server verifies the token | Google Sign-In module, with the user's web client ID |
 | Pick a contact | `pickContact` | App Functions, Contacts |
 | Add to calendar, open maps, print | `addToCalendar`, `openMaps`, `getDirections`, `window.print()` | none |
 | Fingerprint or face before a page or action | `authenticate("callbackName")` | Biometrics module |
@@ -77,7 +78,7 @@ How each one works, with tested examples: `references/features.md` (below).
 
 ## App events
 
-Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contact`, `s2a:permission`, `s2a:scan`, `s2a:gallery`, `s2a:update`, `s2a:cookies`, `s2a:referrer`, `s2a:nativead`, `s2a:adprivacy`, `s2a:resume`, `s2a:pause`, `s2a:online`, `s2a:offline`, `s2a:back`, `s2a:shared`.
+Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contact`, `s2a:permission`, `s2a:scan`, `s2a:gallery`, `s2a:update`, `s2a:cookies`, `s2a:referrer`, `s2a:nativead`, `s2a:adprivacy`, `s2a:google`, `s2a:googleout`, `s2a:resume`, `s2a:pause`, `s2a:online`, `s2a:offline`, `s2a:back`, `s2a:shared`.
 
 `s2a:pause` and `s2a:resume` (app left the screen, came back), `s2a:online` and `s2a:offline`, `s2a:back` (Back was pressed) and `s2a:shared` come by themselves. The others answer a function you called, and `s2a.call` waits for them for you.
 
@@ -88,14 +89,14 @@ Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contac
 - No feature that only works with a mouse pointer over it.
 - Use ordinary links with `href`. Pages of the website stay in the app.
 - Hide what makes no sense inside the app: "Get our app" banners, install prompts for the website.
-- Sign-in must use a redirect to the provider and back, not a small window that the page waits for. Google sign-in also needs App Links.
+- Sign-in must use a redirect to the provider and back, not a small window that the page waits for. Google sign-in needs either App Links (redirect) or the Google Sign-In module (`googleSignIn`).
 - Keep people signed in with a normal long-lived cookie that is `Secure`, `HttpOnly` and `SameSite=Lax`.
 - In a single page app, call the phone functions after the view is drawn, and remove listeners when the view goes away.
 - Selling digital goods inside an app from Google Play falls under Google Play's payment rules. Tell the user to check them.
 
 ## Apps made from files (no website)
 
-`index.html` at the top of the ZIP, relative links, exact file names (capital letters count), built output rather than source code, hash links for pages made by a script. No server code runs inside the app; call an online API with `fetch` over https. Changes reach phones only with a new build.
+`index.html` at the top of the ZIP, relative links, exact file names (capital letters count), built output rather than source code, hash links for pages made by a script. No server code runs inside the app; call an online API with `fetch` over https. Changed files reach phones by themselves after a new ZIP is uploaded (apps built before 29 December 2026 need one new build first).
 
 ## How to work
 
@@ -108,7 +109,7 @@ Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contac
 ## Testing
 
 - **Normal browser:** the page must work without `Shift2AppJS` and without errors in the console.
-- **On a phone:** website changes show at once in the installed app; a new build is needed only for switches, the app's name or icon, and files inside the app. Phone functions can be tried at https://shift2app.com/docs/playground opened in the app.
+- **On a phone:** website changes show at once in the installed app; a new build is needed only for some switches and for the app's name or icon. Phone functions can be tried at https://shift2app.com/docs/playground opened in the app.
 - You cannot run the app yourself, so say which parts you did not test.
 
 
@@ -269,6 +270,21 @@ async function scan() {
 }
 ```
 
+## Google Sign-In
+
+Switch: the Google Sign-In module, with the web client ID of the user's Google project, then a new build. The phone shows its own Google accounts; the page gets an ID token.
+
+```js
+async function signInWithGoogle() {
+  const g = await s2a.call("googleSignIn");    // { ok, idToken, email, name, picture }
+  const r = await fetch("/login/google", { method: "POST", body: new URLSearchParams({ credential: g.idToken }) });
+  if (r.ok) location.reload();
+}
+googleButton.hidden = !(s2a.has("isGoogleSignInReady") && Shift2AppJS.isGoogleSignInReady());
+```
+
+The server must verify the token with Google's library (signature, audience = the web client ID, expiry) and find the user by `sub`. Never sign anyone in from `email` sent by the page. Optional: `{ nonce }`, passed to Google unchanged. Call `googleSignOut()` after signing out. Error codes: `cancelled`, `no_account`, `setup` (client ID, package name or SHA-1 do not match), `rebuild`, `off`. Firebase and Supabase examples: https://shift2app.com/docs/google-sign-in
+
 ## Contacts and calendar
 
 `pickContact` (Switch: App Functions, Contacts) answers `{ name, phone }` of the one contact the person picks. `addToCalendar` needs no switch:
@@ -399,7 +415,7 @@ if (s2a.has("getLaunchSource")) {
 
 ## Offline files
 
-Files uploaded under Offline Files are inside the app at `https://appassets.androidplatform.net/<path>`. That address exists only in the app, so link to it only when `s2a.inApp`. A file named `offline.html` at the top is shown when there is no internet. Every app also has pages for no internet, page not found and other errors (dashboard: Offline & Error Pages); the user can upload one .html file up to 1 MB for each, with everything inside it, and its buttons can call `retryLoading()`, `goBack()` and `goHome()`. New files need a new build. Allowed: up to 50 MB zipped, 4,000 files; no server files such as PHP.
+Files uploaded under Offline Files are inside the app at `https://appassets.androidplatform.net/<path>`. That address exists only in the app, so link to it only when `s2a.inApp`. A file named `offline.html` at the top is shown when there is no internet. Every app also has pages for no internet, page not found and other errors (dashboard: Offline & Error Pages); the user can upload one .html file up to 1 MB for each, with everything inside it, and its buttons can call `retryLoading()`, `goBack()` and `goHome()`. New files and new error pages reach installed apps by themselves, usually within an hour or two of using the app; files show the next time the app opens (apps built before 29 December 2026 need one new build first). Allowed: up to 50 MB zipped, 4,000 files; no server files such as PHP.
 
 ## Which websites may call
 
@@ -410,7 +426,7 @@ The app's own website, its subdomains and the files inside the app may call ever
 
 # Every phone function of a Shift2App app
 
-Made from the app generator: bridgeVersion 6. Call them on `window.Shift2AppJS`, or with `Shift2App.call(name, ...)` / `s2a.call(name, ...)` for a Promise.
+Made from the app generator: bridgeVersion 7. Call them on `window.Shift2AppJS`, or with `Shift2App.call(name, ...)` / `s2a.call(name, ...)` for a Promise.
 Pass exactly the values shown. "Event" means the answer comes later as that event, not as a return value. "Switch" must be on in the Shift2App dashboard before the app is built.
 All functions with examples: https://shift2app.com/docs/shift2app.d.ts
 
@@ -584,6 +600,12 @@ All functions with examples: https://shift2app.com/docs/shift2app.d.ts
 - `print(): void`: Opens Android's print screen for the open page, with Save as PDF.
 - `setBadgeCount(count: number): void`: The number Android attaches to the app's next notifications (0 removes it). Values: `count` A number, 0 or more.
 
+## Google Sign-In
+
+- `googleSignIn(json?: string): void`: Google's account list; the s2a:google event gets the ID token for your server (switch on Google Sign-In in Modules). Values: `json` Optional: JSON text with nonce, up to 500 characters. **Event:** `s2a:google`.
+- `googleSignOut(): void`: After signing out on your website: Google forgets the choice and asks again next time (s2a:googleout). **Event:** `s2a:googleout`.
+- `isGoogleSignInReady(): boolean`: Whether googleSignIn() can be used here: the module is on, set up and in this build.
+
 ## Google Play
 
 - `checkForUpdate(): void`: Asks Google Play whether a newer version exists; the answer comes as s2a:update with step "check", available, flexibleAllowed and immediateAllowed. **Event:** `s2a:update`.
@@ -601,7 +623,7 @@ All functions with examples: https://shift2app.com/docs/shift2app.d.ts
 
 ## Checks
 
-- `bridgeVersion(): number`: A number that goes up when functions are added (6 = the latest).
+- `bridgeVersion(): number`: A number that goes up when functions are added (7 = the latest).
 - `has(name: string): boolean`: Whether this app has a function, for example has("requestReview"). Values: `name` A function name.
 - `isPageAllowed(): boolean`: Whether this page may use every function (see Which websites can call).
 
@@ -609,10 +631,6 @@ All functions with examples: https://shift2app.com/docs/shift2app.d.ts
 
 - `log(message: string): void`: Writes a line to the Android log. Read it in Android Studio (Logcat) with the tag Shift2AppJS; the line starts with "JS:". Values: `message` The text to write.
 - `logError(message: string): void`: Writes an error to the Android log, with the same tag. Values: `message` The text to write.
-
-## More
-
-- `state(id: string, on: boolean, title: string, artist: string): void`: See the JavaScript Bridge docs.
 
 ## Older names: do not use in new code
 
@@ -641,13 +659,18 @@ Send `Authorization: Bearer s2a_live_...` or `X-Api-Key: s2a_live_...`. Call it 
 |---|---|---|
 | title | string | Required, up to 100 characters |
 | body | string | Required, up to 400 characters |
-| to | "all" or {"user_ids": [...]} | Required. Up to 1000 IDs; not empty and not "0" |
+| to | "all", {"user_ids": [...]} or {"group": "name"} | Required. Up to 1000 IDs; not empty and not "0". Groups are saved on the Send Notifications page of the dashboard |
+| send_at | string or integer | Optional. Send later: ISO 8601 with zone, or seconds since 1970; one minute to 90 days ahead |
+| repeat | "day", "week" or "month" | Optional, with send_at. Again at the same clock time until cancelled |
+| time_zone | string | Optional, with repeat, for example Europe/Berlin. Default UTC |
 | link | string | Optional http(s) address opened on tap, up to 400 characters |
 | image | string | Optional http(s) image address |
 | buttons | array | Optional, up to 3 of {"title", "url"}; title up to 40 characters |
 | dry_run | boolean | Optional. true checks and counts without sending or saving |
 
 The body can be at most 32 KB.
+
+Planned messages: `GET https://shift2app.com/site/apis/v1/notifications.php` lists what is waiting, `DELETE https://shift2app.com/site/apis/v1/notifications.php?scheduled_id=12` cancels one.
 
 ### Success (HTTP 200)
 
@@ -659,6 +682,9 @@ The body can be at most 32 KB.
 - `partial`: Delivered to some devices; the rest refused it.
 - `no_devices`: Nobody to send to. Nothing was sent.
 - `dry_run`: Dry run passed. Nothing was sent.
+- `scheduled`: Planned for later (send_at). The answer carries its scheduled_id.
+- `listed`: The planned messages that are waiting.
+- `cancelled`: The planned message was cancelled.
 
 `removed` counts phones that no longer have the app; they are dropped from the list. Do not retry a 200, even `partial`.
 
@@ -675,7 +701,8 @@ The body can be at most 32 KB.
 | 401 | unauthorized | No key, an unknown key, or a revoked key. | Check the header. Make a new key under API Keys if it was revoked. |
 | 403 | module_off | Push Notifications is off, or the app is not on Pro. | Upgrade the app or switch the module on. |
 | 404 | app_not_found | The app this key belongs to was deleted. | Use a key of an existing app. |
-| 405 | method_not_allowed | Only POST is accepted. | Send a POST. |
+| 404 | not_found | No planned message with this scheduled_id is waiting. | GET the endpoint to see what is waiting. |
+| 405 | method_not_allowed | Only POST, GET and DELETE are accepted. | POST to send, GET to list planned messages, DELETE to cancel one. |
 | 409 | not_configured | Firebase is not set up for this app. | Connect Firebase under Push Notifications, Configure. |
 | 409 | key_missing | The Firebase key file is gone from the server. | Upload it again under Push Notifications, Configure. |
 | 409 | key_rejected | Google refused the Firebase service account key. | Create a new key in Firebase and upload it under Configure. |
@@ -908,6 +935,8 @@ if (window.Shift2AppJS && window.Shift2AppJS.registerFCMToken) {
 ```
 
 ### Visitors not signed in
+
+Apps built since December 2026 register such phones by themselves once notifications are allowed. For older apps:
 
 ```javascript
 // When nobody is signed in. "0" means "this phone, no particular person".
