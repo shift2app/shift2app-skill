@@ -1,16 +1,16 @@
 ---
 name: shift2app
-description: Write website code that also works as a Shift2App Android app. Use when the user builds, edits or reviews a website or web app that will be, or already is, turned into an Android app with Shift2App (shift2app.com), or mentions Shift2App, Shift2AppJS, the JavaScript bridge, or wants phone features in such an app from their web pages, such as push notifications, the shift2app_user_id cookie, vibration, sharing, QR scanning, reminders, fingerprint, ads, offline files, App Links or a safe area.
+description: Write website code that also works as a Shift2App Android app. Use when the user builds, edits or reviews a website or web app that will be, or already is, turned into an Android app with Shift2App (shift2app.com), or mentions Shift2App, Shift2AppJS, the JavaScript bridge, or wants phone features in such an app from their web pages, such as push notifications, the shift2app_user_id cookie, vibration, sharing, QR scanning, reminders, login codes from an SMS, filling in the phone number, a bottom menu, fingerprint, ads, offline files, App Links or a safe area.
 license: Apache-2.0
 metadata:
-  version: "1.0"
-  bridge-version: "7"
+  version: "1.1"
+  bridge-version: "9"
   website: https://shift2app.com
 ---
 
 # Shift2App
 
-Shift2App turns a website, or a ZIP of HTML, CSS and JavaScript files, into a native Android app. The pages run in the app's web view. Inside the app the page gets an object, `window.Shift2AppJS`, with more than 150 phone functions. The same pages also stay open in normal browsers, where that object does not exist.
+Shift2App turns a website, or a ZIP of HTML, CSS and JavaScript files, into a native Android app. The pages run in the app's web view. Inside the app the page gets an object, `window.Shift2AppJS`, with more than 160 phone functions. The same pages also stay open in normal browsers, where that object does not exist.
 
 Your job with this skill: write pages that work in both places, and use the phone where it helps.
 
@@ -67,6 +67,9 @@ Server side, the app can be recognised by `Shift2App` in the User-Agent header. 
 | Reminder later on this phone | `scheduleNotification` | App Functions, Reminders |
 | Scan a QR code or barcode | `scanQRCode` | App Functions, QR scanner |
 | Sign in with Google | `googleSignIn`; the server verifies the token | Google Sign-In module, with the user's web client ID |
+| Fill in a login code from an SMS | nothing but `autocomplete="one-time-code"` on the code field; custom pages `readSmsCode` | SMS Code Autofill module |
+| Fill in the person's own phone number | nothing but `type="tel" autocomplete="tel"` on the field; custom pages `pickPhoneNumber` | App Functions, Phone number fill |
+| A menu at the bottom of the app | set in the dashboard, no code; a page can call `setMenuBadge`, `setMenuVisible` | App Functions, Bottom menu |
 | Pick a contact | `pickContact` | App Functions, Contacts |
 | Add to calendar, open maps, print | `addToCalendar`, `openMaps`, `getDirections`, `window.print()` | none |
 | Fingerprint or face before a page or action | `authenticate("callbackName")` | Biometrics module |
@@ -85,7 +88,7 @@ How each one works, with tested examples: [references/features.md](references/fe
 
 ## App events
 
-Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contact`, `s2a:permission`, `s2a:scan`, `s2a:gallery`, `s2a:update`, `s2a:cookies`, `s2a:referrer`, `s2a:nativead`, `s2a:adprivacy`, `s2a:google`, `s2a:googleout`, `s2a:resume`, `s2a:pause`, `s2a:online`, `s2a:offline`, `s2a:back`, `s2a:shared`.
+Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contact`, `s2a:permission`, `s2a:scan`, `s2a:gallery`, `s2a:update`, `s2a:cookies`, `s2a:referrer`, `s2a:nativead`, `s2a:adprivacy`, `s2a:google`, `s2a:googleout`, `s2a:smscode`, `s2a:phonenumber`, `s2a:resume`, `s2a:pause`, `s2a:online`, `s2a:offline`, `s2a:back`, `s2a:shared`.
 
 `s2a:pause` and `s2a:resume` (app left the screen, came back), `s2a:online` and `s2a:offline`, `s2a:back` (Back was pressed) and `s2a:shared` come by themselves. The others answer a function you called, and `s2a.call` waits for them for you.
 

@@ -27,7 +27,7 @@ It asks which assistants you use and puts the skill in the right place: Claude C
 - **Claude app:** download [`shift2app-skill.zip`](shift2app-skill.zip) and add it at [claude.ai/plugins](https://claude.ai/plugins).
 - **ChatGPT, Gemini and any other chat:** download [`shift2app-skill.txt`](shift2app-skill.txt), attach it to your message and write "Follow this guide".
 
-The steps for each app, in seven languages: [shift2app.com/docs/build-with-ai](https://shift2app.com/docs/build-with-ai).
+The steps for each app, in twelve languages: [shift2app.com/docs/build-with-ai](https://shift2app.com/docs/build-with-ai).
 
 ### By hand
 

@@ -1,6 +1,6 @@
 # Every phone function of a Shift2App app
 
-Made from the app generator: bridgeVersion 7. Call them on `window.Shift2AppJS`, or with `Shift2App.call(name, ...)` / `s2a.call(name, ...)` for a Promise.
+Made from the app generator: bridgeVersion 9. Call them on `window.Shift2AppJS`, or with `Shift2App.call(name, ...)` / `s2a.call(name, ...)` for a Promise.
 Pass exactly the values shown. "Event" means the answer comes later as that event, not as a return value. "Switch" must be on in the Shift2App dashboard before the app is built.
 All functions with examples: `shift2app.d.ts` beside this file, or https://shift2app.com/docs/shift2app.d.ts
 
@@ -180,6 +180,21 @@ All functions with examples: `shift2app.d.ts` beside this file, or https://shift
 - `googleSignOut(): void`: After signing out on your website: Google forgets the choice and asks again next time (s2a:googleout). **Event:** `s2a:googleout`.
 - `isGoogleSignInReady(): boolean`: Whether googleSignIn() can be used here: the module is on, set up and in this build.
 
+## SMS Code Autofill
+
+- `isSmsCodeReady(): boolean`: Whether codes can be read here: the module is on and in this build, and this is your own website.
+- `readSmsCode(): void`: Waits up to 5 minutes for an SMS with a code; after Allow the s2a:smscode event brings it (switch on SMS Code Autofill in Modules). **Event:** `s2a:smscode`.
+
+## Phone Number Fill
+
+- `isPhoneNumberReady(): boolean`: Whether pickPhoneNumber() can be used here: the switch is on and in this build, and this is your own website.
+- `pickPhoneNumber(): void`: Google's window offers the phone's number; the s2a:phonenumber event brings the one the person chose (switch on Phone number fill in App Functions). **Event:** `s2a:phonenumber`.
+
+## Bottom Menu
+
+- `setMenuBadge(entry: number, count: number): boolean`: A small number on an entry of the bottom menu, such as the things in the cart; 1 is the first entry, 0 as the count removes the number. Values: `entry` 1 to 5, counted from the first entry; `count` The number; 0 removes it. Answers: Boolean: false when the app has no menu or no such entry, or this is not your own website.
+- `setMenuVisible(on: boolean): boolean`: Hide the bottom menu on this page with false, show it again with true (set up the menu in App Functions). Values: `on` false hides the menu until the next page is loaded, true shows it again. Answers: Boolean: false when the app has no menu or this is not your own website.
+
 ## Google Play
 
 - `checkForUpdate(): void`: Asks Google Play whether a newer version exists; the answer comes as s2a:update with step "check", available, flexibleAllowed and immediateAllowed. **Event:** `s2a:update`.
@@ -197,7 +212,7 @@ All functions with examples: `shift2app.d.ts` beside this file, or https://shift
 
 ## Checks
 
-- `bridgeVersion(): number`: A number that goes up when functions are added (7 = the latest).
+- `bridgeVersion(): number`: A number that goes up when functions are added (8 = the latest).
 - `has(name: string): boolean`: Whether this app has a function, for example has("requestReview"). Values: `name` A function name.
 - `isPageAllowed(): boolean`: Whether this page may use every function (see Which websites can call).
 

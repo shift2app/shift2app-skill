@@ -80,6 +80,49 @@ googleButton.hidden = !(s2a.has("isGoogleSignInReady") && Shift2AppJS.isGoogleSi
 
 The server must verify the token with Google's library (signature, audience = the web client ID, expiry) and find the user by `sub`. Never sign anyone in from `email` sent by the page. Optional: `{ nonce }`, passed to Google unchanged. Call `googleSignOut()` after signing out. Error codes: `cancelled`, `no_account`, `setup` (client ID, package name or SHA-1 do not match), `rebuild`, `off`. Firebase and Supabase examples: https://shift2app.com/docs/google-sign-in
 
+## Login codes from an SMS
+
+Switch: the SMS Code Autofill module, then a new build. The person taps Allow in Android's own window and the app fills the code field by itself. Write the field so that it is found:
+
+```html
+<input name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+```
+
+No call is needed. To go on without a button, listen for `s2a:smscode` and submit when `detail.ok && detail.filled`. A page without a real field calls `readSmsCode` before the server sends the SMS:
+
+```js
+try { const m = await s2a.call("readSmsCode"); checkCode(m.code); } catch (e) { /* cancelled, timeout, off: the person types the code */ }
+```
+
+The field must be in the main page of the app's own website, not in a frame. SMS only, not email or WhatsApp. Always keep the field usable by hand. The server checks the code, as before.
+
+## The person's own phone number
+
+Switch: App Functions, Phone number fill, then a new build. A tap on an empty phone field opens Google's window with the phone's number, and one tap fills it in:
+
+```html
+<input name="phone" type="tel" autocomplete="tel">
+```
+
+No call is needed. A page with its own button calls `pickPhoneNumber`:
+
+```js
+try { const p = await s2a.call("pickPhoneNumber"); field.value = p.number; } catch (e) { /* cancelled, not_available, off: the person types */ }
+```
+
+`number` is the whole number (`+919876543210`), `country` and `national` are its two parts. Main page of the app's own website only. It does not prove that the number is theirs: send a code when that matters.
+
+## Bottom menu
+
+Set up in the dashboard, not in code: App Functions, Bottom menu, 2 to 5 entries with an icon, a name and a page. One build, then changes arrive without a build. If the website has its own bar at the bottom for phones, hide that bar in the app (`if (window.Shift2AppJS)`), so that there is only one. With AdMob banners, put the banner at the top: Google advises against an ad right above a menu.
+
+```js
+if (s2a.has("setMenuBadge")) Shift2AppJS.setMenuBadge(3, cart.length); // the third entry; 0 removes the number
+if (s2a.has("setMenuVisible")) Shift2AppJS.setMenuVisible(false);      // this page only, for example a checkout
+```
+
+Both answer `false` when the app has no menu or the page is not on the app's own website.
+
 ## Contacts and calendar
 
 `pickContact` (Switch: App Functions, Contacts) answers `{ name, phone }` of the one contact the person picks. `addToCalendar` needs no switch:

@@ -3,7 +3,7 @@ Newest version: https://shift2app.com/docs/build-with-ai
 
 # Shift2App
 
-Shift2App turns a website, or a ZIP of HTML, CSS and JavaScript files, into a native Android app. The pages run in the app's web view. Inside the app the page gets an object, `window.Shift2AppJS`, with more than 150 phone functions. The same pages also stay open in normal browsers, where that object does not exist.
+Shift2App turns a website, or a ZIP of HTML, CSS and JavaScript files, into a native Android app. The pages run in the app's web view. Inside the app the page gets an object, `window.Shift2AppJS`, with more than 160 phone functions. The same pages also stay open in normal browsers, where that object does not exist.
 
 Your job with this skill: write pages that work in both places, and use the phone where it helps.
 
@@ -60,6 +60,9 @@ Server side, the app can be recognised by `Shift2App` in the User-Agent header. 
 | Reminder later on this phone | `scheduleNotification` | App Functions, Reminders |
 | Scan a QR code or barcode | `scanQRCode` | App Functions, QR scanner |
 | Sign in with Google | `googleSignIn`; the server verifies the token | Google Sign-In module, with the user's web client ID |
+| Fill in a login code from an SMS | nothing but `autocomplete="one-time-code"` on the code field; custom pages `readSmsCode` | SMS Code Autofill module |
+| Fill in the person's own phone number | nothing but `type="tel" autocomplete="tel"` on the field; custom pages `pickPhoneNumber` | App Functions, Phone number fill |
+| A menu at the bottom of the app | set in the dashboard, no code; a page can call `setMenuBadge`, `setMenuVisible` | App Functions, Bottom menu |
 | Pick a contact | `pickContact` | App Functions, Contacts |
 | Add to calendar, open maps, print | `addToCalendar`, `openMaps`, `getDirections`, `window.print()` | none |
 | Fingerprint or face before a page or action | `authenticate("callbackName")` | Biometrics module |
@@ -78,7 +81,7 @@ How each one works, with tested examples: `references/features.md` (below).
 
 ## App events
 
-Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contact`, `s2a:permission`, `s2a:scan`, `s2a:gallery`, `s2a:update`, `s2a:cookies`, `s2a:referrer`, `s2a:nativead`, `s2a:adprivacy`, `s2a:google`, `s2a:googleout`, `s2a:resume`, `s2a:pause`, `s2a:online`, `s2a:offline`, `s2a:back`, `s2a:shared`.
+Listen on `window`; the details are in `event.detail`: `s2a:review`, `s2a:contact`, `s2a:permission`, `s2a:scan`, `s2a:gallery`, `s2a:update`, `s2a:cookies`, `s2a:referrer`, `s2a:nativead`, `s2a:adprivacy`, `s2a:google`, `s2a:googleout`, `s2a:smscode`, `s2a:phonenumber`, `s2a:resume`, `s2a:pause`, `s2a:online`, `s2a:offline`, `s2a:back`, `s2a:shared`.
 
 `s2a:pause` and `s2a:resume` (app left the screen, came back), `s2a:online` and `s2a:offline`, `s2a:back` (Back was pressed) and `s2a:shared` come by themselves. The others answer a function you called, and `s2a.call` waits for them for you.
 
@@ -285,6 +288,49 @@ googleButton.hidden = !(s2a.has("isGoogleSignInReady") && Shift2AppJS.isGoogleSi
 
 The server must verify the token with Google's library (signature, audience = the web client ID, expiry) and find the user by `sub`. Never sign anyone in from `email` sent by the page. Optional: `{ nonce }`, passed to Google unchanged. Call `googleSignOut()` after signing out. Error codes: `cancelled`, `no_account`, `setup` (client ID, package name or SHA-1 do not match), `rebuild`, `off`. Firebase and Supabase examples: https://shift2app.com/docs/google-sign-in
 
+## Login codes from an SMS
+
+Switch: the SMS Code Autofill module, then a new build. The person taps Allow in Android's own window and the app fills the code field by itself. Write the field so that it is found:
+
+```html
+<input name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+```
+
+No call is needed. To go on without a button, listen for `s2a:smscode` and submit when `detail.ok && detail.filled`. A page without a real field calls `readSmsCode` before the server sends the SMS:
+
+```js
+try { const m = await s2a.call("readSmsCode"); checkCode(m.code); } catch (e) { /* cancelled, timeout, off: the person types the code */ }
+```
+
+The field must be in the main page of the app's own website, not in a frame. SMS only, not email or WhatsApp. Always keep the field usable by hand. The server checks the code, as before.
+
+## The person's own phone number
+
+Switch: App Functions, Phone number fill, then a new build. A tap on an empty phone field opens Google's window with the phone's number, and one tap fills it in:
+
+```html
+<input name="phone" type="tel" autocomplete="tel">
+```
+
+No call is needed. A page with its own button calls `pickPhoneNumber`:
+
+```js
+try { const p = await s2a.call("pickPhoneNumber"); field.value = p.number; } catch (e) { /* cancelled, not_available, off: the person types */ }
+```
+
+`number` is the whole number (`+919876543210`), `country` and `national` are its two parts. Main page of the app's own website only. It does not prove that the number is theirs: send a code when that matters.
+
+## Bottom menu
+
+Set up in the dashboard, not in code: App Functions, Bottom menu, 2 to 5 entries with an icon, a name and a page. One build, then changes arrive without a build. If the website has its own bar at the bottom for phones, hide that bar in the app (`if (window.Shift2AppJS)`), so that there is only one. With AdMob banners, put the banner at the top: Google advises against an ad right above a menu.
+
+```js
+if (s2a.has("setMenuBadge")) Shift2AppJS.setMenuBadge(3, cart.length); // the third entry; 0 removes the number
+if (s2a.has("setMenuVisible")) Shift2AppJS.setMenuVisible(false);      // this page only, for example a checkout
+```
+
+Both answer `false` when the app has no menu or the page is not on the app's own website.
+
 ## Contacts and calendar
 
 `pickContact` (Switch: App Functions, Contacts) answers `{ name, phone }` of the one contact the person picks. `addToCalendar` needs no switch:
@@ -426,7 +472,7 @@ The app's own website, its subdomains and the files inside the app may call ever
 
 # Every phone function of a Shift2App app
 
-Made from the app generator: bridgeVersion 7. Call them on `window.Shift2AppJS`, or with `Shift2App.call(name, ...)` / `s2a.call(name, ...)` for a Promise.
+Made from the app generator: bridgeVersion 9. Call them on `window.Shift2AppJS`, or with `Shift2App.call(name, ...)` / `s2a.call(name, ...)` for a Promise.
 Pass exactly the values shown. "Event" means the answer comes later as that event, not as a return value. "Switch" must be on in the Shift2App dashboard before the app is built.
 All functions with examples: https://shift2app.com/docs/shift2app.d.ts
 
@@ -606,6 +652,21 @@ All functions with examples: https://shift2app.com/docs/shift2app.d.ts
 - `googleSignOut(): void`: After signing out on your website: Google forgets the choice and asks again next time (s2a:googleout). **Event:** `s2a:googleout`.
 - `isGoogleSignInReady(): boolean`: Whether googleSignIn() can be used here: the module is on, set up and in this build.
 
+## SMS Code Autofill
+
+- `isSmsCodeReady(): boolean`: Whether codes can be read here: the module is on and in this build, and this is your own website.
+- `readSmsCode(): void`: Waits up to 5 minutes for an SMS with a code; after Allow the s2a:smscode event brings it (switch on SMS Code Autofill in Modules). **Event:** `s2a:smscode`.
+
+## Phone Number Fill
+
+- `isPhoneNumberReady(): boolean`: Whether pickPhoneNumber() can be used here: the switch is on and in this build, and this is your own website.
+- `pickPhoneNumber(): void`: Google's window offers the phone's number; the s2a:phonenumber event brings the one the person chose (switch on Phone number fill in App Functions). **Event:** `s2a:phonenumber`.
+
+## Bottom Menu
+
+- `setMenuBadge(entry: number, count: number): boolean`: A small number on an entry of the bottom menu, such as the things in the cart; 1 is the first entry, 0 as the count removes the number. Values: `entry` 1 to 5, counted from the first entry; `count` The number; 0 removes it. Answers: Boolean: false when the app has no menu or no such entry, or this is not your own website.
+- `setMenuVisible(on: boolean): boolean`: Hide the bottom menu on this page with false, show it again with true (set up the menu in App Functions). Values: `on` false hides the menu until the next page is loaded, true shows it again. Answers: Boolean: false when the app has no menu or this is not your own website.
+
 ## Google Play
 
 - `checkForUpdate(): void`: Asks Google Play whether a newer version exists; the answer comes as s2a:update with step "check", available, flexibleAllowed and immediateAllowed. **Event:** `s2a:update`.
@@ -623,7 +684,7 @@ All functions with examples: https://shift2app.com/docs/shift2app.d.ts
 
 ## Checks
 
-- `bridgeVersion(): number`: A number that goes up when functions are added (7 = the latest).
+- `bridgeVersion(): number`: A number that goes up when functions are added (8 = the latest).
 - `has(name: string): boolean`: Whether this app has a function, for example has("requestReview"). Values: `name` A function name.
 - `isPageAllowed(): boolean`: Whether this page may use every function (see Which websites can call).
 
